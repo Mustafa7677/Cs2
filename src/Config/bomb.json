@@ -1,0 +1,28 @@
+{
+  "meta": { "description": "The mode with the bomb: how long everything takes and how far it reaches. How hard the bomb hits is in weapons/resonator.json.", "gameVersion": "own" },
+  "params": {
+    "ready": { "value": 15, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "Before a round nobody can move or be hurt. One looks around, buys and changes weapons." },
+    "prompt": { "value": 3, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "No more than this is left of that time as soon as all people have said that they are ready." },
+    "round": { "value": 115, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "Time to plant the bomb." },
+    "plant": { "value": 3.2, "unit": "s", "source": "own", "confidence": "DESIGN" },
+    "fuse": { "value": 40, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "From the moment in which it is planted until it goes off." },
+    "defuse": { "value": 10, "unit": "s", "source": "own", "confidence": "DESIGN" },
+    "tools": { "value": 5, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "The same with tools." },
+    "shown": { "value": 10, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "How long the result of a round is shown." },
+    "half": { "value": 15, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "Break after that, before the sides change or an overtime begins. It is over sooner when all people want to go on." },
+    "extra": { "value": 3, "unit": "rounds", "source": "own", "confidence": "DESIGN", "note": "Length of each half of an overtime." },
+    "warm": { "value": 120, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "Warm-up in a room before the first round. Its clock waits until a second person has come in; it is over sooner when all people are ready." },
+    "alone": { "value": 30, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "The same for somebody who plays with bots only." },
+    "rests": { "value": 3, "unit": "", "source": "own", "confidence": "DESIGN", "note": "Timeouts that each side has in a match." },
+    "rest": { "value": 30, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "So long the clock before a round stands for one of them, or until all people are ready." },
+    "reach": { "value": 64, "unit": "HU", "source": "own", "confidence": "DESIGN", "note": "Whoever defuses is not farther away than this." },
+    "grab": { "value": 40, "unit": "HU", "source": "own", "confidence": "DESIGN", "note": "An attacker who comes so near takes the bomb that lies there." },
+    "keep": { "value": 1.2, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "It does not jump back into the hands that have just put it down." },
+    "toss": { "value": 76, "unit": "HU", "source": "own", "confidence": "DESIGN", "note": "So far ahead it is put down for others." },
+    "ahead": { "value": 20, "unit": "HU", "source": "own", "confidence": "DESIGN", "note": "So far ahead it is planted." },
+    "blast": { "value": 1300, "unit": "HU", "source": "own", "confidence": "DESIGN", "note": "Farther away it hurts nobody, and walls do not help." },
+    "result": { "value": 14, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "How long the result of a match is shown." },
+    "seats": { "value": 10, "unit": "", "source": "asked for by the player", "confidence": "DESIGN", "note": "Five on each side." },
+    "fresh": { "value": 10, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "Whoever comes into a room so soon after the start of a round still takes part in it." }
+  }
+}

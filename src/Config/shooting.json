@@ -1,0 +1,31 @@
+{
+  "meta": { "description": "Rules shared by all weapons: accuracy, bullets through walls, handling. Numbers of single weapons are in src/Config/weapons.", "gameVersion": "own" },
+  "params": {
+    "moveFree": { "value": 0.34, "unit": "x of top speed", "source": "own", "confidence": "DESIGN", "note": "Slower than this counts as standing still, so a counter-strafe restores accuracy at once." },
+    "moveFull": { "value": 0.95, "unit": "x of top speed", "source": "own", "confidence": "DESIGN" },
+    "landFade": { "value": 0.4, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "Until 90 % of the landing penalty is gone." },
+    "landFull": { "value": 300, "unit": "HU/s", "source": "own", "confidence": "DESIGN", "note": "Landing speed of a plain jump gives the whole penalty." },
+    "falloffStep": { "value": 500, "unit": "HU", "source": "own", "confidence": "DESIGN" },
+    "wallReach": { "value": 40, "unit": "HU", "source": "own", "confidence": "DESIGN", "note": "Thickness of a perfectly soft wall that a bullet with penetration 1 can just pass." },
+    "wallEntry": { "value": 0.14, "unit": "x of damage", "source": "own", "confidence": "DESIGN", "note": "Lost on entering any solid, before thickness counts." },
+    "wallMax": { "value": 4, "unit": "count", "source": "own", "confidence": "DESIGN" },
+    "glassLoss": { "value": 0.06, "unit": "x of damage", "source": "own", "confidence": "DESIGN" },
+    "waterReach": { "value": 90, "unit": "HU", "source": "own", "confidence": "DESIGN", "note": "Way under water after which a bullet has no force left." },
+    "clickBuffer": { "value": 0.1, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "A click this long before the weapon is ready still fires." },
+    "patternHold": { "value": 1.35, "unit": "x of interval", "source": "own", "confidence": "DESIGN", "note": "The spray pattern starts to reset after this pause." },
+    "punchFollow": { "value": 22, "unit": "1/s", "source": "own", "confidence": "DESIGN", "note": "How fast the camera follows the recoil." },
+    "reloadIn": { "value": 0.62, "unit": "x of reload", "source": "own", "confidence": "DESIGN", "note": "From here on the new magazine counts even if the reload is broken off." },
+    "reloadInEmpty": { "value": 0.86, "unit": "x of reload", "source": "own", "confidence": "DESIGN", "note": "Same for an empty weapon, which also has to chamber a round." },
+    "shellBreak": { "value": 0.22, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "From loading shells to the first shot." },
+    "emptyPause": { "value": 0.18, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "Between the last round and the reload that follows by itself." },
+    "letGo": { "value": 0.65, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "After its only shot the stun gun is thrown away." },
+    "slashDelay": { "value": 0.25, "unit": "x of swing", "source": "own", "confidence": "DESIGN", "note": "When the blade reaches its target; follows the animation." },
+    "stabDelay": { "value": 0.41, "unit": "x of swing", "source": "own", "confidence": "DESIGN" },
+    "slowTo": { "value": 0.25, "unit": "x of speed", "source": "own", "confidence": "DESIGN", "note": "Whoever is hit by a bullet can move no faster than this at first." },
+    "slowFor": { "value": 1.8, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "After that time they run as before." },
+    "mateBullet": { "value": 0.33, "unit": "x of damage", "source": "own", "confidence": "DESIGN", "note": "With the bomb: what is left of a bullet for somebody of the own side." },
+    "mateBlast": { "value": 0.85, "unit": "x of damage", "source": "own", "confidence": "DESIGN", "note": "The same for grenades and fire. Whoever has thrown them takes all of it." },
+    "mateBlade": { "value": 0.4, "unit": "x of damage", "source": "own", "confidence": "DESIGN", "note": "The same for a blade." },
+    "zoomDelay": { "value": 0.2, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "Pause between two changes of the scope." }
+  }
+}
