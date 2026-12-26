@@ -10,6 +10,7 @@ import { issues } from '../Game/kit.ts';
 import { Match } from '../Game/match.ts';
 import { Practice } from '../Game/practice.ts';
 import { Roll } from '../Game/roll.ts';
+import { keepTape, Recorder, type Matchish } from '../Replay/tape.ts';
 import type { GameEvent, Session, Stage } from '../Game/session.ts';
 import { SHELVES } from '../Game/shop.ts';
 import { B } from '../Input/buttons.ts';
@@ -44,6 +45,7 @@ export class Client implements Stage {
   readonly g: GameRenderer; arena: Arena; nav: NavMesh; /** Goes on whenever no match is played. */ practice: Practice; game: Session; readonly controls: Controls; readonly first: FirstPerson; dummies!: DummyView; readonly people: PeopleView; readonly crowd: Crowd; fx!: Effects; airy!: AirView; bomb!: BombView; fire!: FireView; lying!: LootView; /** What whoever has fallen sees. */ readonly watch: Watch; readonly sound: Sound; readonly arrays: MaterialArrays; /** The interface listens here. */ onEvent: (e: GameEvent) => void = () => {}; paused = true; /** A practised hand beside the player's own. */ helper: Helper | null = null;
   /** Seconds since the last picture. */ private step = 0;
   private ticker = new Ticker(); private since = 0;
+  /** The match on tape, for replay.html; kept whenever a round ends and when the match is left. */ private tape: Recorder | null = null;
   constructor(g: GameRenderer, assets: Assets, controls: Controls, loadout: readonly string[]) {
     this.g = g; this.controls = controls; this.arrays = assets.arrays; this.nav = assets.nav; this.arena = new Arena(assets.map); this.game = this.practice = new Practice(this.arena, loadout, (Date.now() & 0xffff) + 1); const layer = assets.arrays.layer;
     this.first = new FirstPerson(g, layer, assets.arms, this); this.people = new PeopleView(g, layer, assets.people); this.crowd = new Crowd(this.people, this, g.q.dynShadow > 0); this.watch = new Watch(this, (f, k) => this.crowd.eyes(f, k)); this.sound = new Sound(this, this.first.cam, g.q.particles >= 0.8, g.q.takes); this.sound.dull = () => this.first.blind; this.furnish();
@@ -59,8 +61,11 @@ export class Client implements Stage {
   }
   /** The match that is played, or nothing while somebody practises. */
   get match(): Match | null { return this.game instanceof Match ? this.game : null; }
+  /** Keeps the match on tape, if anything has happened in it; never stops the game. */
+  keep(): void { const t = this.tape; if (t?.worth && typeof indexedDB !== 'undefined') keepTape(t.tape).catch(() => {}); }
   /** Another session takes over the town. */
   begin(s: Session): void {
+    this.keep(); this.tape = s instanceof Match ? new Recorder(s as unknown as Matchish, s.map.meta.name.kk) : null;
     this.game.emit = () => {}; this.crowd.clear(); this.game = s; this.roll = new Roll(); s.emit = (e) => this.on(e); this.arena.onGlass = (pane, p, dir) => this.on({ type: 'glass', pane, p, dir }); this.arena.mend(); this.dummies.show(s === this.practice); this.fx.clear();
     s.arms.phase = 'none'; this.controls.yaw = s.spawnYaw; this.controls.pitch = 0; this.home(); this.tick();
   }
@@ -78,6 +83,7 @@ export class Client implements Stage {
   ready(): void { const m = this.match, goods = m?.siege ? SHELVES.flatMap((s) => s.wares).filter(isWeapon) : []; if (!m) return; this.first.rig.prepare(...issues(m.rules.mode)); if (m.siege) { while (this.stock()) /* whatever is still missing */; this.sound.shelf.prepare(['shatter', 'flare', 'air:fire', ...goods.filter((id) => weapon(id).grenade && id !== 'molotov').map((id) => `blast:${id}`)]); } }
 
   private on(e: GameEvent): void {
+    if (this.tape) { this.tape.event(e); if (e.type === 'siege' && e.stage === 'over') this.keep(); }
     /* what the other side says to each other is not for these ears */ if ((e.type !== 'radio' && e.type !== 'beacon') || e.who.team === this.match?.me.team) this.sound.on(e); this.onEvent(e);
     switch (e.type) {
       case 'draw': case 'fire': case 'dry': case 'cycle': case 'reload': case 'shellStart': case 'shell': case 'shellEnd': case 'break': case 'swing': case 'strike': case 'zoom': case 'inspect': case 'pin': case 'throw': if (!this.first.who) this.first.onArms(e); break;
@@ -133,6 +139,7 @@ export class Client implements Stage {
   /** One step of the simulation with the input gathered so far. */
   tick(): void {
     const c = this.controls, i = c.take(), a = this.game.arms; if (this.game.dead > 0) { if (i.pressed & (B.FIRE | B.ALT)) this.watch.next(i.pressed & B.ALT ? -1 : 1); else if (i.pressed & B.JUMP) this.watch.turn(); } c.slots = a.items.filter(usable).map((x) => codeOf(x.w)); this.game.shade = this.helper ? SHADE : 1; this.helper?.help(this.game, c, i); this.game.tick({ ...i, yaw: c.yaw, pitch: c.pitch }); this.after();
+    this.tape?.sample();
   }
   /** Somebody may be the last one of their side now. */
   private muster(): void { const m = this.match, who = m && this.roll.look(m); if (who) this.on({ type: 'last', who }); }
@@ -148,7 +155,7 @@ export class Client implements Stage {
   draw(before: () => void = () => {}): void { const cam = this.first.cam; this.first.draw(); this.dummies.update(cam, this.ticker.alpha); this.hang(cam); before(); this.g.post.fx.flash = smooth(this.first.blind / WHITE); this.g.render(cam, this.since, this.first.armsVisible); this.since = 0; }
   frame(dt: number): void { this.advance(dt); this.draw(); }
   /** Time goes on with nobody at the keys, and nothing is drawn. */
-  pass(dt: number): void { for (let n = this.ticker.advance(dt); n > 0; n--) { this.controls.take(); this.game.tick({ buttons: 0, pressed: 0, select: null, yaw: this.controls.yaw, pitch: this.controls.pitch }); this.dummies.tick(); this.crowd.tick(); this.muster(); } this.sound.frame(dt); }
+  pass(dt: number): void { for (let n = this.ticker.advance(dt); n > 0; n--) { this.controls.take(); this.tape?.sample(); this.game.tick({ buttons: 0, pressed: 0, select: null, yaw: this.controls.yaw, pitch: this.controls.pitch }); this.dummies.tick(); this.crowd.tick(); this.muster(); } this.sound.frame(dt); }
   /** The town from any place, without the player, and whoever plays in it. */
   scenery(cam: Partial<CameraState>, dt: number, mid = 0, guests: Pick<Parade, 'draw'> | null = null): void {
     this.pass(dt); this.crowd.hidden = null; Object.assign(this.first.cam, { roll: 0, fov: CAM.fovVertical }, cam); this.crowd.draw(this.first.cam, this.ticker.alpha, dt, this.g.aspect); guests?.draw(this.arena.map.meta.id, this.first.cam, dt); this.fx.frame(dt); this.dummies.update(this.first.cam, this.ticker.alpha); this.step = dt; this.hang(this.first.cam); this.g.post.fx.flash = 0; this.g.render(this.first.cam, dt, false, mid);
