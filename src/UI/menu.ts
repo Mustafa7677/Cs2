@@ -4,7 +4,8 @@ import { kitFor } from '../Game/kit.ts';
 import type { Rules } from '../Game/match.ts';
 import { NAME, tidy } from '../Game/names.ts';
 import type { Action } from '../Input/keys.ts';
-import { MAP_IDS, MAPS } from '../Maps/registry.ts';
+import { townPicture } from '../Editor/towns.ts';
+import { MAP_IDS, MAPS, OWN_TOWNS } from '../Maps/registry.ts';
 import { CODE, isCode } from '../Net/link.ts';
 import type { Guests } from '../Net/rooms.ts';
 import { weapon } from '../Weapons/defs.ts';
@@ -52,7 +53,7 @@ const ARROWS: Record<string, Way> = { ArrowLeft: 'left', ArrowRight: 'right', Ar
 const STAYS = 8000;
 
 const image = (path: string): HTMLImageElement => { const i = el('img'); i.src = `${import.meta.env.BASE_URL}${path}.webp`; i.alt = ''; i.draggable = false; return i; };
-export const picture = (town: string): HTMLImageElement => image(`maps/${town}`);
+export const picture = (town: string): HTMLImageElement => { const own = townPicture(town); if (!own) return image(`maps/${town}`); const i = el('img'); i.src = own; i.alt = ''; i.draggable = false; return i; };
 const townName = (id: string): string => say(MAPS[id]!.meta.name);
 /** What is played in a room, and with how many bots where that does not go without saying. */
 const played = (p: Play, bots: number): string => (!bots ? say('rulesBare', say(p)) : kindFor(p) ? say(p) : say('rulesNote', say(p), bots));
@@ -190,8 +191,8 @@ export class Menu {
 
   // ---------------------------------------------------------------- what is played, and where
   /** The towns side by side. */
-  private towns(now: () => string, pick: (id: string) => void): HTMLElement {
-    const box = group('towns', 'town'), see = (): void => mark(box, 'id', now()); box.append(...MAP_IDS.map((id) => { const b = button('town', () => { pick(id); see(); }, picture(id), el('span', '', townName(id))); b.dataset.id = id; return b; })); see(); return box;
+  private towns(now: () => string, pick: (id: string) => void, alone = false): HTMLElement {
+    const box = group('towns', 'town'), see = (): void => mark(box, 'id', now()); box.append(...MAP_IDS.filter((id) => alone || !OWN_TOWNS.has(id)).map((id) => { const b = button('town', () => { pick(id); see(); }, picture(id), el('span', '', townName(id))); b.dataset.id = id; return b; })); if (alone) { const a = el('a', 'town own-new', el('span', 'plus', '+'), el('span', '', 'Өз картаңды сал')); a.setAttribute('href', `${import.meta.env.BASE_URL}editor.html`); box.append(a); } see(); return box;
   }
   /** All that one can play alone, or in a room of one's own: a card for each, with a picture out of the game. */
   private modes(room: boolean): Node[] {
@@ -204,7 +205,7 @@ export class Menu {
     const s = this.s, play = s[room ? 'roomMode' : 'mode'], kind = kindFor(play), bare = room && play !== 'together', rule = el('p', 'lead'), set = el('div', 'settings'), tell = (): void => { rule.textContent = say(cardOf(play).rule, play === 'practice' ? '' : goalOf(play, s), loneSite(s.map)) + (bare && !s.roomFill ? ` ${say('duelRule')}` : ''); }, go = button('go', () => { if (room) this.d.meet(null, true); else { this.before = 'match'; this.d.fight(); } }, say(room ? 'openRoom' : 'begin')); if (!room) go.dataset.to = 'side';
     const strong = LEVEL_NAMES.map((n, i) => [i, say(n)] as const); let many: HTMLElement | null = null; const see = (): void => { if (many) many.hidden = bare && !s.roomFill; tell(); };
     if (bare) this.choice(set, 'bots', [[-1, say('noBots')], ...strong], () => (s.roomFill ? s.level : -1), (level) => { this.d.change(level < 0 ? { roomFill: false } : { roomFill: true, level }); see(); }); else if (play !== 'practice') this.choice(set, 'strength', strong, () => s.level, (level) => this.d.change({ level })); if (play === 'bomb') this.choice(set, 'matchLength', [['full', say('fullMatch')], ['short', say('shortMatch')]] as const, () => s.length, (length) => { this.d.change({ length }); tell(); }); if (kind && kind !== 'light') this.tick(set, 'friendlyFire', 'friendly'); else if (!kind && play !== 'practice') { this.count(set, 'howMany', room ? 'roomBots' : 'bots'); many = set.lastElementChild as HTMLElement; }
-    see(); return [el('div', 'choose', this.towns(() => s.map, (map) => { this.d.change({ map }); tell(); }), rule, el('div', 'last', set, go))];
+    see(); return [el('div', 'choose', this.towns(() => s.map, (map) => { this.d.change({ map }); tell(); }, true), rule, el('div', 'last', set, go))];
   }
   /** Whoever keeps an open room takes everybody to another town. */
   private maps(): Node[] {

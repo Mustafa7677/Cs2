@@ -2,6 +2,7 @@
 import { NavMesh } from '../Bots/navmesh.ts';
 import { drop } from '../Engine/memory.ts';
 import { unpackBaked, type BakedMap } from '../Maps/lightData.ts';
+import { townFile } from '../Editor/towns.ts';
 import { freshMap } from '../Maps/registry.ts';
 import type { MapData } from '../Maps/types.ts';
 import { MATERIAL_NAMES } from '../Materials/library.ts';
@@ -20,6 +21,8 @@ type Tell = (step: LoadStep, share: number) => void;
 export const breathe = (): Promise<void> => new Promise((r) => { const t = setTimeout(r, 60); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); r(); })); });
 
 async function unzip(url: string, onBytes: (n: number) => void): Promise<Uint8Array> {
+  // a town drawn in the map editor: its light was worked out on this device and is kept here
+  const own = url.match(/maps\/(my[a-z0-9]+)\.qmap$/), kept = own ? townFile(own[1]!) : null; if (kept) { onBytes(kept.length); return kept.slice(); }
   const res = await fetch(url); if (!res.ok || !res.body) throw new Error(`${url}: ${res.status}`);
   const count = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({ transform(c, out) { onBytes(c.byteLength); out.enqueue(c); } });
   // some servers unpack the files on the way because they look compressed

@@ -18,7 +18,10 @@ export default defineConfig({
     chunkSizeWarningLimit: 4000,
     assetsInlineLimit: 0,
     license: { fileName: 'licenses/libraries.txt' }, // GitHub Pages turns .md into web pages
+    // the game, and the map editor beside it
+    rollupOptions: { input: { main: 'index.html', editor: 'editor.html' } },
   },
+  worker: { format: 'es' },
   server: { port: 5173, host: true },
   test: {
     environment: 'node',

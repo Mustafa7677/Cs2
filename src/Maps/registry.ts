@@ -25,6 +25,10 @@ export const MAPS: Record<string, MapEntry> = {
   syganaq: { meta: SYGANAQ_META, build: buildSyganaq, view: { x: 20, y: -1130, z: 110, yaw: 91, pitch: 2, fov: 52 } },
 };
 export const MAP_IDS = Object.keys(MAPS);
+/** Towns drawn in the map editor: known only on this device, so they are played alone or with bots, never in a room. */
+export const OWN_TOWNS = new Set<string>();
+/** Adds a town drawn in the map editor before the menu is made. */
+export function addTown(id: string, entry: MapEntry): void { if (MAPS[id]) return; MAPS[id] = entry; MAP_IDS.push(id); OWN_TOWNS.add(id); }
 /** A town of one's own: whoever draws it throws its walls away, because a phone has no room for them twice. */
 export function freshMap(id: string): MapData { const e = MAPS[id]; if (!e) throw new Error(`Unknown map "${id}"`); return e.build(); }
 const cache = new Map<string, MapData>();
