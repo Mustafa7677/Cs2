@@ -18,9 +18,10 @@ export default defineConfig({
     chunkSizeWarningLimit: 4000,
     assetsInlineLimit: 0,
     license: { fileName: 'licenses/libraries.txt' }, // GitHub Pages turns .md into web pages
-    // the game, and the page of match replays beside it
-    rollupOptions: { input: { main: 'index.html', replay: 'replay.html' } },
+    // the game, the map editor and the page of match replays beside it
+    rollupOptions: { input: { main: 'index.html', editor: 'editor.html', replay: 'replay.html' } },
   },
+  worker: { format: 'es' },
   server: { port: 5173, host: true },
   test: {
     environment: 'node',

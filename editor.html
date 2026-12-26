@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ҚАМАЛ: карта редакторы</title>
+<meta name="description" content="ҚАМАЛ ойынына өз қалаңды сал: көше, үй, жабық жол, баспалдақ, екі команданың басы және бомба алаңдары. Редактор қаланы бірден тексереді, жарығын браузерде есептейді, ал досыңа қысқа сілтемемен жіберуге болады.">
+<meta name="theme-color" content="#0d1014">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+</head>
+<body>
+<header class="top"><a class="back" href="./">← Ойынға</a><h1>Карта редакторы</h1></header>
+<main class="ed">
+  <section class="stage" aria-label="Қаланың сызбасы">
+    <canvas id="grid" aria-label="Қаланың үстінен көрінісі: торкөздерді басып, сал"></canvas>
+    <p class="legend"><span class="k-street">көше</span><span class="k-house">үй</span><span class="k-hall">жабық жол</span><span class="k-att">Ш - шабуыл</span><span class="k-def">Қ - қорғаныс</span> Ctrl+Z - қайтару, Ctrl+Shift+Z - қайталау.</p>
+  </section>
+  <aside class="panel">
+    <h2>Құрал</h2>
+    <div id="tools" class="row" role="group" aria-label="Құрал"></div>
+    <h3>Деңгей (көше, жабық жол, баспалдақ)</h3>
+    <div id="levels" class="row" role="group" aria-label="Деңгей"></div>
+    <h3>Үйдің биіктігі</h3>
+    <div id="heights" class="row" role="group" aria-label="Үйдің биіктігі"></div>
+    <h2>Қала</h2>
+    <label>Атауы <input id="name" maxlength="40" autocomplete="off"></label>
+    <label>Аспан мен жарық <select id="theme"></select></label>
+    <div class="size"><label>Ені <input id="w" type="number"></label><label>Биіктігі <input id="h" type="number"></label><button id="resize" type="button">Өлшемді өзгерту</button></div>
+    <button id="new" type="button" class="ghost">Үлгіден жаңа қала</button>
+    <h2>Тексеріс</h2>
+    <p id="state" role="status"></p>
+    <ul id="problems"></ul>
+    <h2>Ойнау</h2>
+    <button id="bake" type="button" class="gold">Жарығын есептеп, ойнау</button>
+    <progress id="progress" max="1" value="0" hidden aria-label="Есептеу барысы"></progress>
+    <p id="bake-say" aria-live="polite">Жарық пен боттардың жолы осы құрылғыда есептеледі: әдетте 2-4 минут.</p>
+    <h2>Бөлісу</h2>
+    <div class="row"><button id="link" type="button">Сілтемені көшіру</button><button id="open-code" type="button">Сілтемемен ашу</button></div>
+    <div class="row"><button id="save-file" type="button">Файлға сақтау</button><label class="file">Файлдан ашу <input id="load-file" type="file" accept=".json,application/json"></label></div>
+    <p id="share-out" aria-live="polite"></p>
+    <h2>Менің қалаларым</h2>
+    <div id="kept"></div>
+    <p class="muted">Өз қалаңда боттармен не жалғыз ойнайсың. Бөлмедегі онлайн ойын әзірге тек ойынның өз қалаларында.</p>
+  </aside>
+</main>
+<script type="module" src="/src/Editor/editor.ts"></script>
+</body>
+</html>
