@@ -19,14 +19,19 @@ import { WorldView } from './worldView.ts';
 
 export interface VideoQuality {
   msaa: number; shadow: number; shadowTaps: number; dynShadow: number;
-  ao: boolean; shafts: boolean; bloom: boolean; fxaa: boolean; parallax: boolean; texture: number; lod: number; env: number; particles: number;
+  ao: boolean; shafts: boolean; bloom: boolean; fxaa: boolean; parallax: boolean; texture: number; lod: number; env: number; particles: number; /** Points along one side of the sky. */ sky: number;
+  /** At most so many recordings of the same sound: they are no picture, but take memory like one. */ takes: number;
 }
 export type QualityName = 'low' | 'medium' | 'high' | 'ultra';
-export const QUALITY: Record<QualityName, VideoQuality> = {
-  low: { msaa: 0, shadow: 2048, shadowTaps: 4, dynShadow: 0, ao: false, shafts: false, bloom: true, fxaa: true, parallax: false, texture: 256, lod: 0.6, env: 64, particles: 0.4 },
-  medium: { msaa: 2, shadow: 4096, shadowTaps: 6, dynShadow: 1024, ao: true, shafts: false, bloom: true, fxaa: true, parallax: false, texture: 512, lod: 0.8, env: 64, particles: 0.7 },
-  high: { msaa: 4, shadow: 4096, shadowTaps: 12, dynShadow: 2048, ao: true, shafts: true, bloom: true, fxaa: true, parallax: true, texture: 512, lod: 1, env: 128, particles: 1 },
-  ultra: { msaa: 4, shadow: 4096, shadowTaps: 16, dynShadow: 2048, ao: true, shafts: true, bloom: true, fxaa: true, parallax: true, texture: 1024, lod: 1.4, env: 128, particles: 1 },
+/** Everything that can be drawn: what the player may choose, and two that are for a device on which the game has died before. */
+export type PictureName = QualityName | 'light' | 'lightest';
+export const QUALITY: Record<PictureName, VideoQuality> = {
+  lightest: { msaa: 0, shadow: 512, shadowTaps: 4, dynShadow: 0, ao: false, shafts: false, bloom: false, fxaa: false, parallax: false, texture: 64, lod: 0.4, env: 16, particles: 0.2, sky: 256, takes: 1 },
+  light: { msaa: 0, shadow: 1024, shadowTaps: 4, dynShadow: 0, ao: false, shafts: false, bloom: false, fxaa: true, parallax: false, texture: 128, lod: 0.5, env: 32, particles: 0.3, sky: 512, takes: 1 },
+  low: { msaa: 0, shadow: 2048, shadowTaps: 4, dynShadow: 0, ao: false, shafts: false, bloom: true, fxaa: true, parallax: false, texture: 256, lod: 0.6, env: 64, particles: 0.4, sky: 1024, takes: 9 },
+  medium: { msaa: 2, shadow: 4096, shadowTaps: 6, dynShadow: 1024, ao: true, shafts: false, bloom: true, fxaa: true, parallax: false, texture: 512, lod: 0.8, env: 64, particles: 0.7, sky: 1024, takes: 9 },
+  high: { msaa: 4, shadow: 4096, shadowTaps: 12, dynShadow: 2048, ao: true, shafts: true, bloom: true, fxaa: true, parallax: true, texture: 512, lod: 1, env: 128, particles: 1, sky: 1024, takes: 9 },
+  ultra: { msaa: 4, shadow: 4096, shadowTaps: 16, dynShadow: 2048, ao: true, shafts: true, bloom: true, fxaa: true, parallax: true, texture: 1024, lod: 1.4, env: 128, particles: 1, sky: 1024, takes: 9 },
 };
 
 /** The programs of a sky may take so long, in ms. Microsoft's compiler, which browsers on Windows use, needs 0.6 seconds for Sarai and 1.7 for Almaty on a desktop processor. */
@@ -70,6 +75,8 @@ export class GameRenderer {
   private baked: BakedMap | null = null; /** For the sky of the town that comes next. */ private paint: SkyPaint | null = null;
   private sh = new Float32Array(12);
   private brightness = 1;
+  /** Holds what is on its way to the graphics card. */
+  private parcel = new THREE.Scene();
 
   constructor(canvas: HTMLCanvasElement, q: VideoQuality) {
     this.q = q;
@@ -89,7 +96,7 @@ export class GameRenderer {
       uLightPos: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uLightCol: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uLightN: { value: 0 },
       uDepthTex: { value: null }, uDepthP: { value: new THREE.Vector4() }, uSunVis: { value: 1 },
     };
-    this.scene.matrixWorldAutoUpdate = true; this.scene.add(this.dynamic);
+    this.scene.matrixWorldAutoUpdate = true; this.scene.add(this.dynamic); this.parcel.overrideMaterial = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: 'in vec3 position; void main(){ gl_Position=vec4(position,1.); }', fragmentShader: 'precision mediump float; out vec4 o; void main(){ o=vec4(0.); }', depthTest: false, depthWrite: false });
     this.setSize(canvas.clientWidth || 1280, canvas.clientHeight || 720);
   }
 
@@ -128,11 +135,11 @@ export class GameRenderer {
     if (baked) for (let i = 0; i < baked.envs.length; i += 3) pts.push(new THREE.Vector3(baked.envs[i], baked.envs[i + 1], baked.envs[i + 2]));
     if (!pts.length) pts.push(new THREE.Vector3((map.bounds.x0 + map.bounds.x1) / 2, (map.bounds.y0 + map.bounds.y1) / 2, 160));
     const refl = (this.reflections = new Reflections(this.q.env, pts));
-    this.world = new WorldView(map, baked, this.mats, arrays.layer);
+    this.world = new WorldView(map, baked, this.mats, arrays.layer, (m) => this.send(m)); this.r.setRenderTarget(null);
     this.baked = this.world.baked;
     this.scene.add(this.world.group);
     const paint = this.paint?.env === map.meta.env ? this.paint : new SkyPaint(map.meta.env); this.paint = null;
-    this.sky = new Sky(this.r, paint, 1024, this.shared, COMMON_GLSL.replace('#define PI', '#define SHADOW_TAPS 1\n#define PI'));
+    this.sky = new Sky(this.r, paint, this.q.sky, this.shared, COMMON_GLSL.replace('#define PI', '#define SHADOW_TAPS 1\n#define PI'));
     this.scene.add(this.sky.mesh);
     this.applyEnv(map);
     // ---- static shadows
@@ -149,6 +156,8 @@ export class GameRenderer {
     this.shared.uEnvTex!.value = refl.target.texture; (this.shared.uEnvP!.value as THREE.Vector4).set(ENV_STEPS, 1, this.baked ? 1 : 0.5, this.q.env);
     this.post.cut();
   }
+  /** Hands a mesh to the graphics card without drawing it. */
+  private send(m: THREE.Mesh): void { const { drawRange } = m.geometry, n = drawRange.count, s = this.parcel; drawRange.count = 0; s.add(m); this.r.setRenderTarget(this.sun.target); this.r.render(s, this.camera); s.remove(m); drawRange.count = n; }
   private applyEnv(map: MapData): void {
     const e = map.meta.env, u = this.shared;
     if (this.sky) (u.uSunDir!.value as THREE.Vector3).copy(this.sky.sun);
@@ -212,6 +221,6 @@ export class GameRenderer {
     this.reflections?.dispose(); this.reflections = null; this.shared.uEnvTex!.value = null; (this.shared.uEnvP!.value as THREE.Vector4).y = 0;
     (this.shared.uShadowP!.value as THREE.Vector4).w = 0;
   }
-  dispose(): void { this.clearLevel(); this.mats?.dispose(); this.post.dispose(); this.main.depthTexture?.dispose(); this.main.dispose(); this.noise.dispose(); this.sun.dispose(); this.dyn?.dispose(); this.r.dispose(); }
+  dispose(): void { this.parcel.overrideMaterial?.dispose(); this.clearLevel(); this.mats?.dispose(); this.post.dispose(); this.main.depthTexture?.dispose(); this.main.dispose(); this.noise.dispose(); this.sun.dispose(); this.dyn?.dispose(); this.r.dispose(); }
 }
 const DEPTH_SCENE = new THREE.Scene();
