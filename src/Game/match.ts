@@ -48,7 +48,7 @@ export const alone = (m: Mode): boolean => m === 'free' || m === 'race' || m ===
 export interface Rules extends Named { mode: Mode; /** With the bomb: beside one person. Others who come take the places of bots. */ bots: number; /** Strength of the bots, 0..3. */ level: number; /** Falls of enemies that win a round, in a race the number of weapons; with the bomb: rounds that win the match. */ goal: number; /** With the bomb: weapons hurt the own side too, though less. */ friendly?: boolean; /** With the bomb: everybody warms up before the match. */ warm?: boolean }
 
 /** Seconds until the next life, seconds of protection after it, seconds for which the result of a round is shown. */
-export const AGAIN = 3, SAFE = 1.6, RESULT = 20;
+export const AGAIN = 3, SAFE = 1.6, RESULT = 30;
 /** Seconds of a result that everybody sees, and how soon the next match begins when all of them want it. */
 const SEEN = 1, SOON = 1;
 /** Seconds for which a page repeats that somebody has put the bomb down. */

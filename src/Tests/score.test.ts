@@ -4,6 +4,7 @@ import { compose } from '../Audio/bank.ts';
 import { RATE, type Wave } from '../Audio/synth.ts';
 import { STRINGS } from '../Audio/tune.ts';
 import type { GameEvent } from '../Game/session.ts';
+import { MOST } from '../Replay/reel.ts';
 
 const ALL = Object.keys(PIECES) as Piece[], pitch = (b: Beat): number | null => { const [k, i] = b.key.split(':') as [string, string]; return k === 'string' ? STRINGS[+i]! * b.rate : k === 'bow' ? BOWS[+i]! * b.rate : null; }, halfs = (b: Beat): number | null => { const p = pitch(b); return p === null ? null : 12 * Math.log2(p / 196); };
 const tones = (p: Piece): Set<number> => new Set(PIECES[p].beats.map(halfs).filter((h): h is number => h !== null).map((h) => ((Math.round(h) % 12) + 12) % 12));
@@ -18,6 +19,11 @@ describe('the music of a match', () => {
   it('is in tune, bright after a victory and dark after a defeat', () => { for (const p of ALL) for (const b of PIECES[p].beats) { const h = halfs(b); if (h !== null) expect(Math.abs(h - Math.round(h)), p).toBeLessThan(0.02); } for (const p of ['won', 'best'] as const) { expect(tones(p).has(4), `${p} has the bright third`).toBe(true); expect(tones(p).has(3)).toBe(false); } for (const p of ['lost', 'defeat'] as const) { expect(tones(p).has(3), p).toBe(true); expect(tones(p).has(4)).toBe(false); } });
   it('swells in the last ten seconds, and is silent when they are over', () => { expect(force('ten', 7, 10)).toBeGreaterThan(force('ten', 0, 3) * 3); expect(Math.max(...PIECES.ten.beats.map((b) => b.at))).toBeLessThan(10); });
   it('is before a round so quiet that one hears the others talk', () => { const most = (p: Piece): number => Math.max(...PIECES[p].beats.map((b) => b.gain)); for (const p of ['ready0', 'ready1', 'ready2'] as const) expect(most(p)).toBeLessThan(0.4); expect(most('victory')).toBeGreaterThan(0.5); });
+});
+
+describe('the music of the film', () => {
+  it('lasts as long as the longest film, and leaves the first place to the shots', () => { const { length, beats } = PIECES.film; expect(length).toBeGreaterThan(MOST); expect(length).toBeLessThan(MOST + 4); expect(Math.max(...beats.map((b) => b.gain))).toBeLessThan(0.42); for (let t = 0; t < MOST - 1; t += 1.5) expect(force('film', t, t + 1.5), `${t}`).toBeGreaterThan(0.2); expect(force('film', 6, 11)).toBeGreaterThan(force('film', 0, 5)); });
+  it('leads over to the winners with a greeting that is heard with the first picture and when the others are named', () => { const { length } = PIECES.bow; expect(length).toBeGreaterThan(5); expect(length).toBeLessThan(9); for (const t of [0, 3.1]) expect(force('bow', t - 0.12, t + 0.12), `${t}`).toBeGreaterThan(1.1); expect(tones('bow').has(4)).toBe(true); expect(tones('bow').has(3)).toBe(false); });
 });
 
 describe('who decides what is played', () => {

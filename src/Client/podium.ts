@@ -1,4 +1,4 @@
-/** The end of a match: its last moment, slower than it was; then the winners in a row on their steps, seen first from near and then all together; then the table, behind which they go on standing. */
+/** The end of a match: its last moment, slower than it was; then its best moment once more, if somebody has kept it; then the winners in a row on their steps, seen first from near and then all together; then the table, behind which they go on standing. */
 import { shiftOf, wayOf } from '../Animation/carry.ts';
 import { cheerClip, fistClip, guardClip, heartClip, type Clip } from '../Animation/clips.ts';
 import { BONE } from '../Animation/figure.ts';
@@ -46,12 +46,14 @@ const TALL = 67.1;
 const CLOSE = { far: 104, high: 66, aim: 72, tall: 74, wide: 56 } as const, ALL = { far: 200, high: 47, aim: 45, tall: 138 } as const;
 /** Seconds after the cut between which it goes back. */
 const PULL = [1.9, 3.5] as const;
-/** Seconds: the last moment of a match that was won and of one that was lost, until a strong beat of its music; for how long the winners are seen; how much has to be left for all of it. */
-const CUT = { won: 2.86, lost: 3.08 } as const, ROW = 9, LEAST = 9;
+/** Seconds: the last moment of a match that was won and of one that was lost, until a strong beat of its music; for how long the winners are seen; how much has to be left for all of it, and for the table after a film. */
+const CUT = { won: 2.86, lost: 3.08 } as const, ROW = 9, LEAST = 9, READ = 3;
 /** The last moment begins that much slower and comes back to its own time between these seconds. */
 const SLOW = 0.3, WAKES = [0.9, 2] as const;
 /** Seconds after which a press passes over what is shown: whoever still fires at somebody does not mean it. */
 const DEAF = [1.4, 0.7] as const;
+/** The film of the best moment; `lasts`: seconds that it takes. */
+export interface Showing { readonly over: boolean; readonly lasts: number }
 
 export interface Stand extends V3 { yaw: number; /** To the right of the middle, as the camera sees it, HU. */ side: number; /** Over the ground. */ up: number }
 /** Where so many stand, the best one first; `ranked`: each of them on a step of their own height. */
@@ -82,15 +84,16 @@ interface Star { w: Winner; at: Stand; vm: ViewModel; held: Held; doll: Doll | n
 const roomFor = (aspect: number): number => (aspect < 1 ? 3 : 5);
 
 export class Podium {
-  /** `row`: the winners alone; `after`: the table is shown. */ state: 'rest' | 'moment' | 'row' | 'after' = 'rest'; /** Who stands there, the best one first. */ people: readonly Winner[] = []; stands: readonly Stand[] = []; /** They are the first three, not a side. */ ranked = false; /** The player or their side. */ won = false; /** Seconds since the match was over. */ t = 0;
-  private dolls: Dolls | null; private dais: Dais; private m: Ending | null = null; private aspect = 1; spot: Spot | null = null; private stars: Star[] = []; private last = new WeakMap<Fighter, Held>(); private turned = new Xf();
+  /** `row`: the winners alone; `after`: the table is shown. */ state: 'rest' | 'moment' | 'film' | 'row' | 'after' = 'rest'; /** Makes the film of the best moment, if there is one. */ make: () => Showing | null = () => null; /** Is there going to be one? */ due: () => boolean = () => false; /** The film while it is shown. */ film: Showing | null = null; /** Who stands there, the best one first. */ people: readonly Winner[] = []; stands: readonly Stand[] = []; /** They are the first three, not a side. */ ranked = false; /** The player or their side. */ won = false; /** Seconds since the match was over. */ t = 0;
+  private dolls: Dolls | null; private dais: Dais; private m: Ending | null = null; private aspect = 1; spot: Spot | null = null; private stars: Star[] = []; private last = new WeakMap<Fighter, Held>(); private turned = new Xf(); /** When the film has begun, and when the winners have come, seconds after the end. */ private began = 0; private came = 0;
   /** `dolls`: null where nobody can be drawn. */
   constructor(dolls: Dolls | null, dais: Dais) { this.dolls = dolls; this.dais = dais; }
   /** How far what is thrown over them falls to both sides, HU. */ get wide(): number { return (this.stands.length * GAP) / 2 + 70; }
-  /** Seconds since the winners have come. */ get since(): number { return this.t - this.cut; }
-  /** Nobody looks at the table yet. */ get on(): boolean { return this.state === 'moment' || this.state === 'row'; }
+  /** Seconds since the winners have come, or, less than nothing, until the last moment is over. */ get since(): number { return this.t - (this.state === 'row' || this.state === 'after' ? this.came : this.cut); }
+  /** Nobody looks at the table yet. */ get on(): boolean { return this.state === 'moment' || this.state === 'film' || this.state === 'row'; }
   /** The picture is that of the winners. */ get shown(): boolean { return !!this.spot && (this.state === 'row' || this.state === 'after'); }
-  /** When the winners come, seconds after the end. */ get cut(): number { return this.won ? CUT.won : CUT.lost; }
+  /** Another picture follows the last moment, and not at once the table. */ get darkens(): boolean { return this.spot !== null || this.due(); }
+  /** When the last moment is over, seconds after the end. */ get cut(): number { return this.won ? CUT.won : CUT.lost; }
   /** How fast time goes by in the picture. */ get pace(): number { return this.state === 'moment' ? lerp(SLOW, 1, smooth((this.t - WAKES[0]) / (WAKES[1] - WAKES[0]))) : 1; }
 
   /** Remembers what everybody carries: whoever falls lets go of it. Call after every tick. */
@@ -100,14 +103,18 @@ export class Podium {
   }
   /** The winners come: only now are the numbers of everybody the same on every page of a room. */
   private arrive(): void {
-    const { m } = this; this.people = m ? winnersOf(m, roomFor(this.aspect)) : []; if (!this.people.length) this.spot = null; if (!this.spot) return; this.stands = standsOf(this.spot, this.people.length, this.ranked); this.dais.show(this.spot, this.stands, this.ranked ? 0 : this.people[0]!.f.team, this.ranked);
+    const { m } = this; this.film = null; this.came = this.t; this.state = 'row'; this.people = m ? winnersOf(m, roomFor(this.aspect)) : []; if (!this.people.length) this.spot = null; if (!this.spot) { this.state = 'after'; return; } this.stands = standsOf(this.spot, this.people.length, this.ranked); this.dais.show(this.spot, this.stands, this.ranked ? 0 : this.people[0]!.f.team, this.ranked);
     this.stars = this.people.map((w, i) => { const held = this.last.get(w.f) ?? { id: 'tulki', skin: null }, vm = new ViewModel(); vm.offset = shiftOf(held.id); vm.setWeapon(held.id, this.guard(held.id, i)); vm.play(vm.clip, 0, true); return { w, at: this.stands[i]!, vm, held, doll: null, gun: new Xf(), due: i ? PULL[1] - 0.5 + ((i * 2) % 5) * 0.32 : 0.55 }; });
   }
   private guard(id: string, i: number): Clip { return guardClip(wayOf(id), twoHands(id), i); }
-  /** The player wants to see the table. */
-  skip(): void { const { state, t, cut } = this; if ((state === 'moment' && t > DEAF[0]) || (state === 'row' && t > cut + DEAF[1])) { if (state === 'moment') { this.t = cut; this.arrive(); } this.state = 'after'; } }
+  /** The best moment is shown, if there is one and time enough for it and for what follows. */
+  private project(): boolean { const f = this.make(); if (!f || !this.m || this.m.left < f.lasts + ROW + READ) return false; this.film = f; this.began = this.t; this.state = 'film'; return true; }
+  /** The player has seen enough of what is shown now. Without a film the last moment leads to the table. */
+  skip(): void { const { state, t } = this; if (state === 'moment' && t > DEAF[0]) { if (!this.project()) { this.arrive(); this.state = 'after'; } } else if (state === 'film' && t > this.began + DEAF[1]) this.arrive(); else if (state === 'row' && t > this.came + DEAF[1]) this.state = 'after'; }
+  /** Nobody looks at the film any more. */
+  drop(): void { if (this.state === 'film') this.arrive(); }
   /** Time goes on, `dt` seconds of the clock on the wall. */
-  frame(dt: number): void { if (this.state === 'rest') return; this.t += dt; if (this.state === 'moment' && this.t >= this.cut) { this.arrive(); this.state = this.spot ? 'row' : 'after'; } else if (this.state === 'row' && this.t >= this.cut + ROW) this.state = 'after'; }
+  frame(dt: number): void { if (this.state === 'rest') return; this.t += dt; if (this.state === 'moment' && this.t >= this.cut) { if (!this.project()) this.arrive(); } else if (this.state === 'film' && this.film!.over) this.arrive(); else if (this.state === 'row' && this.t >= this.came + ROW) this.state = 'after'; }
   /** Call for every picture in which they are shown: puts the camera and the people into their places. */
   draw(cam: CameraState, dt: number, aspect: number): void {
     const { spot, dolls, stands, since } = this; if (!spot || !dolls) return; Object.assign(cam, shotOf(spot, stands, aspect, since));
@@ -122,5 +129,5 @@ export class Podium {
     dolls.shade(this.stars.flatMap(({ doll, at }) => (doll ? [{ x: at.x, y: at.y, z: at.z, r: 19, k: 1 }] : [])));
   }
   /** Everybody goes home. */
-  clear(): void { for (const s of this.stars) if (s.doll) this.dolls!.remove(s.doll); if (this.stars.length) { this.dolls!.shade([]); this.dais.hide(); } this.stars = []; this.stands = []; this.people = []; this.spot = this.m = null; this.state = 'rest'; }
+  clear(): void { for (const s of this.stars) if (s.doll) this.dolls!.remove(s.doll); if (this.stars.length) { this.dolls!.shade([]); this.dais.hide(); } this.stars = []; this.stands = []; this.people = []; this.spot = this.m = this.film = null; this.state = 'rest'; }
 }

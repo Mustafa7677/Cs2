@@ -19,9 +19,11 @@ import type { CameraState } from '../Rendering/renderer.ts';
 const FIRE = { far: 1300, gain: 1.5 };
 /** Milliseconds until the recording of the voice is asked for again when it could not be had; seconds for which the bomb drowns every word. */
 const AGAIN = 30_000, ROAR = 1.3;
+/** What is left of the height of a sound when time nearly stands still. */
+const DEEP = 0.68;
 
 export class Sound {
-  mixer: Mixer | null = null; readonly shelf: Shelf; private stage: Stage; private cam: CameraState; private hrtf: boolean; private volume: Levels = { master: 0.8, effects: 1, ambience: 0.7, music: 0.5, band: 0.7, voice: 0.8 }; private loops: { l: Loop; p: V3 }[] = []; private wind: Loop | null = null; private since = 1; private turn = 0; private mute = false; private dazed = 0; private fires = new Map<Blaze, Loop>(); /** The tune of the menu is wanted. */ tune = false; private player = new Player(); /** What is played during a match, and the place where it is played. */ private band = new Band(); private stand: GainNode | null = null; private speaker = new Speaker(); /** All that the voice can say is cut out of this. */ private words: AudioBuffer | null = null; private askAt = 0;
+  /** How fast time goes by. What belongs to the world is deeper while it goes slowly. */ pace = 1; mixer: Mixer | null = null; readonly shelf: Shelf; private stage: Stage; private cam: CameraState; private hrtf: boolean; private volume: Levels = { master: 0.8, effects: 1, ambience: 0.7, music: 0.5, band: 0.7, voice: 0.8 }; private loops: { l: Loop; p: V3 }[] = []; private wind: Loop | null = null; private since = 1; private turn = 0; private mute = false; private dazed = 0; private fires = new Map<Blaze, Loop>(); /** The tune of the menu is wanted. */ tune = false; private player = new Player(); /** What is played during a match, and the place where it is played. */ private band = new Band(); private stand: GainNode | null = null; private speaker = new Speaker(); /** All that the voice can say is cut out of this. */ private words: AudioBuffer | null = null; private askAt = 0;
   /** Seconds until whoever listens sees and hears again after a flash. */ dull = (): number => this.game.blind;
   /** `takes`: at most so many recordings of the same thing. */
   constructor(stage: Stage, cam: CameraState, hrtf: boolean, takes = Infinity) { this.stage = stage; this.cam = cam; this.hrtf = hrtf; this.shelf = new Shelf(maker, takes); this.shelf.refused = (e) => this.fail(e); this.shelf.prepare([...STARTERS(stage.game.arms.items.map((i) => i.w.id)), 'air:fire']); this.learnTown(); }
@@ -53,6 +55,8 @@ export class Sound {
   tell(w: Word, wait = 0): void { const m = this.mixer, { words } = this; if (m && words && this.volume.voice > 0) this.safe(() => { const s = this.speaker.ask(w, m.ctx.currentTime + wait); if (s) m.speak(words, s); }); }
   /** A piece begins with what happens, or ends with it; true when one begins. */
   private conduct(e: GameEvent): boolean { const g = this.game as Partial<Match>, p = g.me && !this.tune ? pieceFor(e, g as Match) : undefined; if (p === undefined) return false; this.strike(p); return !!this.band.playing; }
+  /** A piece that nothing in the match has asked for; or nothing is played any more. */
+  score(p: Piece | null): void { if (!this.tune) this.strike(p); }
   private strike(p: Piece | null, gone = 0): void { const m = this.mixer; if (!m) return; this.safe(() => { if (this.stand) m.hush(this.stand); this.stand = null; this.band.stop(); if (p && this.volume.band > 0) { this.stand = m.stage(); this.band.play(p, m.ctx.currentTime, gone); } }); }
   /** The notes that are due; the last seconds of a round have their own, wherever its clock stands. */
   private perform(m: Mixer): void {
@@ -63,7 +67,7 @@ export class Sound {
   tuneUp(): void { this.shelf.prepare(BAND_KEYS); }
   /** The game neither waits for the recording nor needs it. */
   private learn(m: Mixer): void { const now = performance.now(); if (this.words || !this.volume.voice || now < this.askAt) return; this.askAt = now + AGAIN; void fetch(`${import.meta.env.BASE_URL}voice/kk.mp3`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }).then((f) => m.decode(f)).then((b) => { this.words = b; }).catch(() => {}); }
-  private play(c: Cue): void { const m = this.mixer; if (m) this.safe(() => m.play(c, c.at ? !this.game.world.visible(this.cam, { x: c.at.x + (this.cam.x - c.at.x) * 0.02, y: c.at.y + (this.cam.y - c.at.y) * 0.02, z: c.at.z + 1 + (this.cam.z - c.at.z) * 0.02 }) : false)); }
+  private play(q: Cue): void { const m = this.mixer, k = q.signal ? 1 : DEEP + (1 - DEEP) * this.pace, c = k < 1 ? { ...q, rate: (q.rate ?? 1) * k } : q; if (m) this.safe(() => m.play(c, c.at ? !this.game.world.visible(this.cam, { x: c.at.x + (this.cam.x - c.at.x) * 0.02, y: c.at.y + (this.cam.y - c.at.y) * 0.02, z: c.at.z + 1 + (this.cam.z - c.at.z) * 0.02 }) : false)); }
   hands(name: string): void { if (name !== 'case') this.play(handCue(name)); }
   /** The hands of somebody else at work. */
   handsAt(name: string, p: V3): void { const c = name === 'case' ? null : handCueAt(name, p, this.cam); if (c) this.play(c); }

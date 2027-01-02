@@ -11,7 +11,7 @@ export const DRUMS = ['drum:deep', 'drum:skin', 'drum:rim', 'drum:bells'] as con
 export const BAND_KEYS: readonly string[] = [...DRUMS, ...BOWS.map((_, i) => `bow:${i}`)];
 
 export interface Beat { /** Seconds from the beginning. */ at: number; /** What is struck. */ key: string; rate: number; gain: number }
-export type Piece = 'ready0' | 'ready1' | 'ready2' | 'go' | 'ten' | 'won' | 'lost' | 'best' | 'victory' | 'defeat';
+export type Piece = 'ready0' | 'ready1' | 'ready2' | 'go' | 'ten' | 'won' | 'lost' | 'best' | 'victory' | 'defeat' | 'film' | 'bow';
 interface Sheet { /** Seconds. */ length: number; beats: readonly Beat[] }
 
 /** What a sign of a line means, in half tones above the open upper string (G): 0-9, a = 10 … z = 35; a dot is a rest, blanks and bars only help the eye. */
@@ -53,6 +53,10 @@ export const PIECES: Readonly<Record<Piece, Sheet>> = {
   victory: sheet(126, 2.4, dombra('77777777 c..cf... h...f.c. f...c.a. 7.7.a.7. c..cf... h...j.h. m...j.h. j.j.j.j. c.e.g.j. o.......', 0.62, 0, 0.8), dombra('........ 0.00.00. 0.00.00. 0.00.00. 0.00.00. 0.00.00. 0.00.00. 0.00.00. 0.00.00. 0.00.00. 0.......', 0.3, 12), drum('drum:deep', `x.x.xxxx ${GALLOP} ${GALLOP} ${GALLOP} ${GALLOP} x.x.xxxx x.......`, 0.54), drum('drum:skin', 'oxoxxxxx ..o.oxo. ..o.oxo. ..o.oxo. ..o.oxxx ..o.oxo. ..o.oxo. ..o.oxo. ..o.oxxx xoxoxxxx x.......', 0.32), drum('drum:rim', '........ o.ooo.oo o.ooo.oo o.ooo.oo o.ooo.oo o.ooo.oo o.ooo.oo o.ooo.oo o.ooo.oo ........ ........', 0.18), drum('drum:bells', '........ x....... ........ x....... ........ x....... ........ x....... ........ ........ x.......', 0.26), qobyz('........ 0....... ........ 5....... 7....... 0....... ........ a....... 7....... ........ c.......', 0.24)),
   // the same song, slow and alone
   defeat: sheet(78, 2.4, qobyz('a....... 7....... 5....... 0....... 0.......', 0.36), dombra('a...7.5. 7...5.3. 5...3.0. 0....... ........', 0.4), dombra('0....... 0....... 0....... 0....... 0.......', 0.32, 12), drum('drum:deep', 'x....... o....... x....... o....... x.......', 0.4)),
+  // under the best moment: a heart and hooves that come nearer
+  film: sheet(92, 1.3, dombra(`${HOOVES} ${HOOVES} 0.00.00.`, 0.25, 17, 0.55), dombra('........ ........ 7....... ........ a.....7. ........ c....... a...7... 5.......', 0.27), drum('drum:deep', 'x.o..... x.o..... x.o..... x.o..... x.o..... x.o..... x.o.x.o. x.o.x.o. x.o.x.o.', 0.4, 0.72), drum('drum:rim', '....o... ....o... ....o.o. ....o.o. ....o.o. ..o.o.o. ..o.o.o. o.o.o.oo o.o.oooo', 0.22, 0.5), qobyz('0....... ........ 0....... ........ 5....... ........ 7....... ........ 0.......', 0.2, 12)),
+  // the winners come up the steps; three bars later the others are named
+  bow: sheet(116, 1.9, dombra('c.c.c.e. g...e.c. 9.c.e.g. j.g.j.g. e.c.e.g. c.......', 0.6), dombra('0.00.00. 0.00.00. 0.00.00. 0.00.00. 0.00.00. 0.......', 0.3, 12), drum('drum:deep', `${GALLOP} x..x.xxx ${GALLOP.slice(0, 8)} x..x.xxx x.......`, 0.54), drum('drum:skin', 'x.o.oxo. ..o.oxo. ..o.oxxx x.o.oxo. ..o.oxxx x.......', 0.32), drum('drum:bells', 'x....... ........ ........ x....... ........ x.......', 0.26), qobyz('0....... ........ 4....... 7....... ........ 0.......', 0.24)),
 };
 
 /** What has to be played when this happens; null: nothing any more; undefined: whatever plays goes on. */

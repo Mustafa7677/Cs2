@@ -36,9 +36,9 @@ export class FirstPerson {
   /** How they move, and the seconds until they see again after a flash. */
   get vel(): V3 { return this.p.player.vel; }
   get blind(): number { return this.p.blind; }
-  /** Goes over into somebody else, whose hands are doing what `hands` do, or (null) back into the player. */
-  sit(f: Fighter | null, hands?: Handling): void {
-    if (f === this.who) return; this.who = f; this.scope = this.roll = this.rollV = 0; this.fov = CAM.fovVertical; const { vm } = this.hands, { w } = inHand(this.p.arms);
+  /** Goes over into somebody else, whose hands are doing what `hands` do, or (null) back into the player; `anew`: also if they are theirs already. */
+  sit(f: Fighter | null, hands?: Handling, anew = false): void {
+    if (f === this.who && !anew) return; this.who = f; this.scope = this.roll = this.rollV = 0; this.fov = CAM.fovVertical; const { vm } = this.hands, { w } = inHand(this.p.arms);
     if (hands) this.hands.join(hands); else { vm.setWeapon(w.id, idleClip(twoHands(w.id))); vm.auto = w.time.cycle === undefined; vm.onDone = null; } vm.settle(); this.rig.setWeapon(vm.id); this.reset();
   }
   /** After a jump to another place. */

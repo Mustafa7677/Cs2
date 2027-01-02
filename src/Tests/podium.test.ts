@@ -2,14 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { ARM_L, ARM_R, BONE } from '../Animation/figure.ts';
 import type { Dais, Spot, Stand } from '../Client/podium.ts';
 import { Podium, roomAt, shotOf, spotOf, standsOf, type Ending } from '../Client/podium.ts';
+import { BOMB } from '../Config/index.ts';
 import { Arena } from '../Game/arena.ts';
 import { newFighter, type Fighter } from '../Game/fighter.ts';
+import { RESULT } from '../Game/match.ts';
 import { loadMap, MAP_IDS } from '../Maps/registry.ts';
 import { daisModel } from '../Models/dais.ts';
 import { weaponModel } from '../Models/weapons/index.ts';
 import { MATERIAL_NAMES } from '../Materials/library.ts';
 import { MASK } from '../Physics/surfaces.ts';
 import { DEG, forwardVec, v3, type V3 } from '../Physics/vec.ts';
+import { MOST } from '../Replay/reel.ts';
 import { platesOf } from '../UI/finaleMath.ts';
 import { onScreen } from '../UI/matchMath.ts';
 import { carried } from '../Weapons/arms.ts';
@@ -98,4 +101,17 @@ describe('the end of a match', () => {
   it('is only its last moment where there is no place for them or nobody can be drawn', () => { for (const [q, town] of [[new Paper(), 'own-1'], [null, 'sarai']] as const) { const p = new Podium(q, new Steps()); p.begin(ending(24, town), 1.78); expect([p.state, p.on]).toEqual(['moment', true]); run(p, 3.3); expect([p.state, p.on, p.shown]).toEqual(['after', false, false]); } });
   it('goes straight to the table for whoever comes when it is nearly over', () => { const p = new Podium(new Paper(), new Steps()); p.begin(ending(6), 1.78); expect([p.state, p.on, p.shown]).toEqual(['after', false, false]); });
   it('knows who has won and whether the player is one of them', () => { const p = new Podium(new Paper(), new Steps()), m = ending(); p.begin(m, 1.78); expect(p.won).toBe(false); m.all[6]!.kills = 40; run(p, 3.2); expect(p.people.map((w) => w.f.id)[0], 'as the numbers stand when they come').toBe(7); m.winner = 1; p.begin(m, 1.78); expect(p.won).toBe(true); const alone = { ...m, winner: m.all[0]! }; p.begin(alone, 1.78); expect(p.won).toBe(true); expect(p.ranked).toBe(true); p.begin({ ...m, winner: m.all[3]! }, 1.78); expect(p.won).toBe(false); });
+});
+describe('the film of the best moment', () => {
+  const made = (lasts = 6): { p: Podium; f: { over: boolean; lasts: number }; n: () => number } => { let n = 0; const p = new Podium(new Paper(), new Steps()), f = { over: false, lasts }; p.make = () => { n++; return f; }; return { p, f, n: () => n }; };
+  it('comes after the last moment and before the winners, as long as it takes', () => {
+    const { p, f, n } = made(); p.begin(ending(36), 1.78); run(p, 2.6); expect([p.state, n()], 'nothing is made before the last fall is complete').toEqual(['moment', 0]); run(p, 0.6); expect([p.state, p.on, p.shown, p.pace, n()]).toEqual(['film', true, false, 1, 1]); expect(p.film).toBe(f);
+    run(p, 9); expect(p.state).toBe('film'); f.over = true; run(p, 0.05); expect([p.state, p.on, p.shown]).toEqual(['row', true, true]); expect(p.film).toBeNull(); expect(p.since, 'the picture has just changed').toBeLessThan(0.1); expect(p.people).toHaveLength(5); run(p, 8.7); expect(p.state).toBe('row'); run(p, 0.5); expect(p.state).toBe('after'); expect(n()).toBe(1); p.begin(ending(36), 1.78); expect([p.state, p.film]).toEqual(['moment', null]);
+  });
+  it('is passed over like everything else, one thing after the other', () => { const { p } = made(); p.begin(ending(36), 1.78); run(p, 1); p.skip(); expect(p.state).toBe('moment'); run(p, 0.6); p.skip(); expect(p.state).toBe('film'); p.skip(); expect(p.state, 'one press is not two').toBe('film'); run(p, 0.8); p.skip(); expect([p.state, p.film]).toEqual(['row', null]); p.skip(); expect(p.state).toBe('row'); run(p, 0.8); p.skip(); expect(p.state).toBe('after'); });
+  it('is left out when there is none, or no time for it', () => { const a = new Podium(new Paper(), new Steps()); a.make = () => null; a.begin(ending(36), 1.78); run(a, 3.3); expect(a.state).toBe('row'); const { p } = made(11); p.begin(ending(20), 1.78); run(p, 3.3); expect([p.state, p.film]).toEqual(['row', null]); });
+  it('is shown where nobody can stand as well', () => { const { p, f } = made(); p.begin(ending(36, 'own-1'), 1.78); run(p, 3.3); expect(p.state).toBe('film'); f.over = true; run(p, 0.05); expect([p.state, p.shown]).toEqual(['after', false]); });
+  it('ends when nobody looks at it any more', () => { const { p } = made(); p.begin(ending(36), 1.78); p.drop(); expect(p.state).toBe('moment'); run(p, 3.3); expect(p.state).toBe('film'); p.drop(); expect([p.state, p.film]).toEqual(['row', null]); p.drop(); expect(p.state).toBe('row'); p.clear(); expect(p.film).toBeNull(); });
+  it('fits into the time for which the end of a match is shown, in every kind of match', () => { for (const all of [BOMB.result, RESULT]) expect(all).toBeGreaterThan(3.1 + MOST + 9 + 6); });
+  it('lets the picture grow dark only where another one follows', () => { const a = new Podium(new Paper(), new Steps()); a.begin(ending(36, 'own-1'), 1.78); expect(a.darkens).toBe(false); a.due = () => true; expect(a.darkens).toBe(true); const b = new Podium(new Paper(), new Steps()); b.begin(ending(), 1.78); expect(b.darkens).toBe(true); });
 });

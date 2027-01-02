@@ -15,6 +15,7 @@ describe('the button for talking', () => {
   it('opens the wheel under a finger that stays, once', () => { const g = new Grip(); g.down(1); expect(g.frame(1.1)).toBe(false); expect(g.frame(1.3)).toBe(true); expect(g.frame(1.4)).toBe(false); expect(g.open).toBe(true); expect(g.up(2)).toBe('wheel'); expect(g.open).toBe(false); });
   it('and at once under one that slides', () => { const g = new Grip(); g.down(1); g.slide(3, -2); expect(g.frame(1.05), 'a finger is never quite still').toBe(false); g.slide(14, -9); expect(g.frame(1.06)).toBe(true); expect(g.up(1.1)).toBe('wheel'); });
   it('counts a finger that has stayed long even if the picture was slow', () => { const g = new Grip(); g.down(1); expect(g.up(1.6)).toBe('late'); });
+  it('still takes a short tap for one if a slow picture came before the page heard that the finger is gone', () => { const g = new Grip(); g.down(1); expect(g.frame(1.5), 'the wheel has opened by then').toBe(true); expect(g.up(1.04)).toBe('tap'); expect(g.open).toBe(false); g.down(2); g.slide(20, 0); expect(g.frame(2.02)).toBe(true); expect(g.up(2.1), 'whoever slides wants the wheel').toBe('wheel'); });
   it('forgets it when the game takes the finger away', () => { const g = new Grip(); g.down(1); g.frame(1.4); g.clear(); expect(g.open).toBe(false); expect(g.up(1.5)).toBeNull(); });
 });
 

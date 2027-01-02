@@ -1,6 +1,7 @@
 /** What stands over the picture while playing: the small map, money, health and armor, rounds, what one carries, crosshair, scope, and the stall. */
 import type { Client } from '../Client/client.ts';
 import type { Settings } from '../Client/settings.ts';
+import type { Fighter } from '../Game/fighter.ts';
 import { placeAt } from '../Game/places.ts';
 import type { GameEvent } from '../Game/session.ts';
 import type { RadarImage } from '../Maps/lightData.ts';
@@ -91,7 +92,8 @@ export class Hud {
 
   /** Call once per picture. */
   frame(dt: number): void {
-    this.t += dt; const d = this.c.drill, fps = this.rate.push(dt); if (fps !== null && !this.speed.hidden) this.speed.textContent = `${fps} FPS`; const m = this.c.match, s = m?.siege ?? null; if (m) { this.match.frame(dt, m); this.spray.clear(); } else if (d) this.spray.clear(); else this.spray.frame(dt); this.contest.frame(dt, d); this.root.classList.toggle('tries', !!d); this.root.classList.toggle('kicks', !!d?.def.recoil); this.arc.frame(this.c, dt); this.siege.frame(dt, m); this.talk.frame(dt, m); this.finale.frame(m); if (m) this.match.laurels.frame(dt, !(this.siege.speaks || this.match.tabled || this.stall.open || this.talk.open || this.c.podium.on)); this.feats.frame(dt, !!m && this.c.game.dead <= 0 && !(this.match.tabled || this.stall.open || this.talk.open)); if (this.score.hidden !== !!s) this.score.hidden = !!s; if (m && !s && this.t > this.countAt) this.count(); this.trade();
+    this.t += dt; const d = this.c.drill, fps = this.rate.push(dt); if (fps !== null && !this.speed.hidden) this.speed.textContent = `${fps} FPS`; const m = this.c.match, s = m?.siege ?? null; if (m) { this.match.frame(dt, m); this.spray.clear(); } else if (d) this.spray.clear(); else this.spray.frame(dt); this.contest.frame(dt, d); this.root.classList.toggle('tries', !!d); this.root.classList.toggle('kicks', !!d?.def.recoil); this.arc.frame(this.c, dt); this.siege.frame(dt, m); this.talk.frame(dt, m); this.finale.frame(m, dt); if (m) this.match.laurels.frame(dt, !(this.siege.speaks || this.match.tabled || this.stall.open || this.talk.open || this.c.podium.on)); this.feats.frame(dt, !!m && this.c.game.dead <= 0 && !(this.match.tabled || this.stall.open || this.talk.open)); if (this.score.hidden !== !!s) this.score.hidden = !!s; if (m && !s && this.t > this.countAt) this.count(); this.trade();
+    const { film } = this.c; if (film) { this.look(film.hero); return; }
     // whoever has fallen sees the numbers of the one whom they watch
     const g = this.c.game, f = this.c.shown, other = !!m && !!f && f !== m.me, { hp, w, mag, reserve, cone, up } = cornersOf(g, other ? f : null), was = this.was, { first } = this.c; this.root.classList.toggle('out', !!m && g.dead > 0); this.root.classList.toggle('other', other); if (hp !== was.hp) { was.hp = hp; put(this.hp.n, hp); this.hp.bar.style.scale = `${Math.max(0, Math.min(1, hp / 100))} 1`; this.health.classList.toggle('low', hp <= LOW); this.health.setAttribute('aria-label', `${say('health')} ${hp}`); }
     if (w.id !== was.w) { was.w = w.id; was.mag = ''; put(this.name, nameFor(w)); this.ammo.classList.toggle('nade', !!w.grenade); this.mag.hidden = !w.mag && !w.grenade; }
@@ -102,6 +104,8 @@ export class Hud {
     const may = s && g.dead <= 0 && !m!.me.works ? s.may(m!.me) : null, thing = s && !may && !this.fingers ? m!.near(m!.me)?.w : null, hint = this.fingers || g.dead > 0 || d ? '' : may ? told(may === 'plant' ? 'plantHint' : 'defuseHint') : thing ? told('takeHint', nameFor(thing)) : w.grenade ? '' : w.mag && mag === 0 && g.arms.phase === 'ready' ? told('reloadHint') : ''; if (hint !== was.hint) { was.hint = hint; this.hint.hidden = !hint; this.hint.textContent = hint; } const line = m instanceof Online ? m.trouble ?? '' : ''; if (line !== was.line) { was.line = line; this.tipUntil = -1; if (line) this.tips.textContent = say(line); } const known = !line && (this.t > this.tipUntil || !!hint); if (this.tips.hidden !== known) this.tips.hidden = known;
     if (!d && (this.t * 30) % 1 < dt * 30) { const { watch } = this.c, p = watch.on ? watch.who?.player.pos ?? s?.bomb.p ?? g.player.pos : g.player.pos; this.radar.draw(p, watch.on ? first.cam.yaw : this.c.controls.yaw, m ? [...this.match.marks(m, watch.who), ...this.siege.marks(m), ...this.talk.marks(m)] : g.dummies.flatMap((o) => (o.state === 'up' ? [{ x: o.pos.x, y: o.pos.y, kind: 'target' as const }] : []))); const n = placeAt(g.map, p), name = n ? say(n) : ''; if (name && name !== was.place) { was.place = name; this.place.textContent = name; } }
   }
+  /** Of all that belongs to somebody, only what is before their eyes: the crosshair or the scope. */
+  private look(f: Fighter): void { const { first } = this.c, { cone, up, w } = cornersOf(this.c.game, f), scoped = first.scope > 0.6; this.lens.hidden = !scoped; this.cross.show(w.mag && !w.grenade ? gapOf(cone, first.fov, glass.h) : null, !scoped && up && !(w.zoom.length > 0 && !!w.time.cycle)); }
   /** Money, armor and the stall: only in rounds with the bomb. */
   private trade(): void {
     const m = this.c.match, s = m?.siege; if (!m || !s) { if (this.stall.open) this.deeds.stall(false); for (const e of [this.purse, this.asks, this.armor.root]) if (!e.hidden) e.hidden = true; this.tools.toggleAttribute('hidden', true); return; }

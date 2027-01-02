@@ -25,7 +25,7 @@ export class Grip {
   slide(dx: number, dy: number): void { this.far = Math.max(this.far, Math.hypot(dx, dy)); }
   /** Call for every picture; true when the wheel has to open now. */
   frame(t: number): boolean { if (this.since < 0 || this.open || (t - this.since < STAY && this.far < SLIDE)) return false; return (this.open = true); }
-  /** What the finger wanted; `late`: the wheel, but there was no picture in which it could have opened. */
-  up(t: number): 'tap' | 'wheel' | 'late' | null { const { since, open, far } = this; this.clear(); return since < 0 ? null : open ? 'wheel' : t - since < STAY && far < SLIDE ? 'tap' : 'late'; }
+  /** What the finger wanted; `late`: the wheel, but there was no picture in which it could have opened. After a tap it may stand open all the same: a slow picture came before the page heard that the finger was gone. */
+  up(t: number): 'tap' | 'wheel' | 'late' | null { const { since, open, far } = this; this.clear(); return since < 0 ? null : t - since < STAY && far < SLIDE ? 'tap' : open ? 'wheel' : 'late'; }
   clear(): void { this.since = -1; this.open = false; }
 }

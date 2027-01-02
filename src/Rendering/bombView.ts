@@ -4,6 +4,7 @@ import { axisAngle, Xf } from '../Animation/xf.ts';
 import type { Fighter } from '../Game/fighter.ts';
 import { Match } from '../Game/match.ts';
 import type { Stage } from '../Game/session.ts';
+import { Film } from '../Replay/film.ts';
 import { weaponModel } from '../Models/weapons/index.ts';
 import { clamp, damp, DEG, type V3 } from '../Physics/vec.ts';
 import type { LayerOf } from './meshBuffers.ts';
@@ -24,14 +25,14 @@ export class BombView {
   hide(): void { this.parts.group.visible = false; }
   /** Finds the place where it is seen; false when it is out of sight. */
   private find(): boolean {
-    const { game } = this.stage, s = game instanceof Match ? game.siege : null; if (!s) return false; const b = s.bomb; if (b.by) return b.by.kind !== 'me' && !b.by.works && this.back(b.by, this.at);
+    const { game } = this.stage; if (game instanceof Film) { const l = game.laid; if (l) this.at.pos(l.x, l.y, l.z).rot(axisAngle(0, 0, 1, l.yaw - 90)); return !!l; } const s = game instanceof Match ? game.siege : null; if (!s) return false; const b = s.bomb; if (b.by) return b.by.kind !== 'me' && !b.by.works && this.back(b.by, this.at);
     if (s.stage === 'ready' || s.stage === 'warm' || s.cause === 'blown') return false; this.at.pos(b.p.x, b.p.y, b.p.z).rot(axisAngle(0, 0, 1, b.yaw - 90)); return true;
   }
   private put(k: number): void { for (const [name, p] of this.shape) this.parts.place(name, this.one.pos(p.pivot[0] * k, p.pivot[1] * k, p.pivot[2] * k).rot([0, 0, 0, 1]).mul(this.at, this.one), true, k); }
   /** Call for every picture, when the people are in their places. */
   update(cam: V3, dt: number): void {
-    this.lit *= Math.exp(-FADE * dt); const shown = (this.parts.group.visible = this.find()), a = this.at; if (!shown) return; const m = this.stage.game as Match, carried = !!m.siege!.bomb.by; this.put(carried ? 1 : clamp((Math.hypot(a.x - cam.x, a.y - cam.y, a.z - cam.z) / SMALL) * LARGE, LARGE, LARGEST));
-    const u = this.mat.uniforms.uGlow!, dead = m.siege!.cause === 'defused', to = dead ? GLOW.dead : GLOW.rest + GLOW.beep * this.lit; u.value = dead ? u.value + (to - u.value) * damp(6, dt) : to; this.g.lightObject(this.mat, a.x, a.y, a.z + 6);
+    this.lit *= Math.exp(-FADE * dt); const shown = (this.parts.group.visible = this.find()), a = this.at; if (!shown) return; const { game } = this.stage, s = game instanceof Match ? game.siege : null, carried = !!s?.bomb.by; this.put(carried ? 1 : clamp((Math.hypot(a.x - cam.x, a.y - cam.y, a.z - cam.z) / SMALL) * LARGE, LARGE, LARGEST));
+    const u = this.mat.uniforms.uGlow!, dead = game instanceof Film ? !!game.laid?.dead : s?.cause === 'defused', to = dead ? GLOW.dead : GLOW.rest + GLOW.beep * this.lit; u.value = dead ? u.value + (to - u.value) * damp(6, dt) : to; this.g.lightObject(this.mat, a.x, a.y, a.z + 6);
   }
   /** Shows it before the eyes, so that the graphics card knows it before it is needed. */
   rehearse(cam: V3 & { yaw: number }): void { this.at.pos(cam.x + Math.cos(cam.yaw * DEG) * 70, cam.y + Math.sin(cam.yaw * DEG) * 70, cam.z - 6).rot([0, 0, 0, 1]); this.put(1); this.parts.group.visible = true; }

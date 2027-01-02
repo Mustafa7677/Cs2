@@ -21,7 +21,7 @@
     "toss": { "value": 76, "unit": "HU", "source": "own", "confidence": "DESIGN", "note": "So far ahead it is put down for others." },
     "ahead": { "value": 20, "unit": "HU", "source": "own", "confidence": "DESIGN", "note": "So far ahead it is planted." },
     "blast": { "value": 1300, "unit": "HU", "source": "own", "confidence": "DESIGN", "note": "Farther away it hurts nobody, and walls do not help." },
-    "result": { "value": 24, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "How long the result of a match is shown: its last moment, the winners for 9 s, and the table." },
+    "result": { "value": 34, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "How long the result of a match is shown: its last moment, its best moment once more, the winners for 9 s, and the table." },
     "seats": { "value": 10, "unit": "", "source": "asked for by the player", "confidence": "DESIGN", "note": "Five on each side." },
     "fresh": { "value": 10, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "Whoever comes into a room so soon after the start of a round still takes part in it." }
   }
