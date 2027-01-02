@@ -57,14 +57,15 @@ function liking(who: number, a: NavArea): number { const k = Math.imul(Math.floo
 
 export class Brain {
   /** Whom it sees now. */ foe: Fighter | null = null; /** Where somebody must be: seen, heard or felt. */ clue: { p: V3; at: number; who: Fighter; sure: boolean } | null = null;
-  private f: Fighter; private m: Match; private rng: Rng; private hand = new Hand(); private skill: Skill; private t = 0; private turn = 0;
+  private f: Fighter; private m: Match; private rng: Rng; private hand = new Hand(); /** How good it is at each thing. */ skill: Skill; private t = 0; private turn = 0;
   /** Since when the enemy is in view, and which part of it. */ private since = 0; private part: 'head' | 'chest' = 'chest'; private want: 'head' | 'chest' = 'chest'; private gone = 0; private err: [number, number] = [0, 0]; private noise: [number, number] = [0, 0]; private was: { yaw: number; pitch: number } | null = null; private ride: [number, number] = [0, 0];
   private way: PathStep[] = []; private step = 0; private goal: V3 | null = null; private wait = 0; private gaze: number | null = null; private glance = 0; private glanceAt = 0;
   private burst = 0; private hold = 0; private shots = 0; private strafe = 0; private strafeFor = 0; private low = false; private keys = 0; private jump = 0; private stuck = 0; private probe = { x: 0, y: 0, t: 0 }; private aside = { way: 0, t: 0 }; private pick: number; private lobber: Lobber; private mission: Mission; private buyer: Buyer; private task: Order | null = null; private told = 0; private thrown = new Set<string>();
 
-  constructor(f: Fighter, m: Match, seed: number) { this.f = f; this.m = m; this.rng = new Rng(seed); this.skill = LEVELS[clamp(m.rules.level, 0, LEVELS.length - 1)]!; this.pick = this.rng.int(0, 1000); this.lobber = new Lobber(f, m, new Rng(seed ^ 0x2f6e2b1)); this.mission = new Mission(f, m, new Rng(seed ^ 0x51c3a97)); this.buyer = new Buyer(f, m, new Rng(seed ^ 0x3b9d1f5)); }
+  constructor(f: Fighter, m: Match, seed: number) { this.f = f; this.m = m; this.rng = new Rng(seed); this.skill = this.learned; this.pick = this.rng.int(0, 1000); this.lobber = new Lobber(f, m, new Rng(seed ^ 0x2f6e2b1)); this.mission = new Mission(f, m, new Rng(seed ^ 0x51c3a97)); this.buyer = new Buyer(f, m, new Rng(seed ^ 0x3b9d1f5)); }
+  private get learned(): Skill { return LEVELS[clamp(this.m.levelOf(this.f), 0, LEVELS.length - 1)]!; }
   /** A new life begins. */
-  wake(): void { this.pick = this.rng.int(0, 1000); this.foe = null; this.clue = null; this.way = []; this.goal = null; this.wait = this.hold = this.burst = this.jump = this.stuck = this.aside.t = 0; this.hand.rest(); this.keys = 0; this.gaze = null; this.skill = LEVELS[clamp(this.m.rules.level, 0, LEVELS.length - 1)]!; this.shots = this.f.arms.shots; this.lobber.rest(this.t); this.task = null; this.thrown.clear(); this.peeked.clear(); this.shun.clear(); this.probe.t = this.t; }
+  wake(): void { this.pick = this.rng.int(0, 1000); this.foe = null; this.clue = null; this.way = []; this.goal = null; this.wait = this.hold = this.burst = this.jump = this.stuck = this.aside.t = 0; this.hand.rest(); this.keys = 0; this.gaze = null; this.skill = this.learned; this.shots = this.f.arms.shots; this.lobber.rest(this.t); this.task = null; this.thrown.clear(); this.peeked.clear(); this.shun.clear(); this.probe.t = this.t; }
 
   // ---------------------------------------------------------------- what it notices
   /** Somebody is heard, or a thing that sounds like them. Whoever sees it lying there knows better from then on. */

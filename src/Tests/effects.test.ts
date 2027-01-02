@@ -3,7 +3,7 @@ import { Rng } from '../Engine/random.ts';
 import { Cases } from '../Effects/cases.ts';
 import { Marks, MARK } from '../Effects/marks.ts';
 import { KIND, Particles, type Grain } from '../Effects/particles.ts';
-import { bolt, breakPane, embers, erupt, explode, glare, helmet, hitDust, Loose, markOf, smash, splash, wick } from '../Effects/recipes.ts';
+import { bolt, breakPane, embers, erupt, explode, glare, handfuls, helmet, hitDust, Loose, markOf, smash, splash, wick } from '../Effects/recipes.ts';
 import { hazeOf } from '../Effects/haze.ts';
 import { Cloud } from '../Game/smoke.ts';
 import { weapon } from '../Weapons/defs.ts';
@@ -103,6 +103,12 @@ describe('water that is hit', () => {
     const r = new Ripples(3), of = (i: number): number[] => [...r.data.slice(i * 4, i * 4 + 4)]; r.add(1, 2, 0.5); expect(of(0)).toEqual([1, 2, 0, 0.5]); r.step(0.5); expect(of(0)[2]).toBeCloseTo(0.5, 5); expect(of(0)[3]).toBe(0.5);
     r.step(Ripples.LIFE); expect(of(0)[3]).toBe(0); r.add(5, 5, 1); r.step(0.1); r.add(6, 6, 1); r.add(7, 7, 1); r.add(8, 8, 1); const xs = [0, 1, 2].map((i) => of(i)[0]); expect(xs.sort()).toEqual([6, 7, 8]); r.clear(); expect(Math.max(...[0, 1, 2].map((i) => of(i)[3]!))).toBe(0);
   });
+});
+
+describe('what is thrown up beside winners when a goblet is lifted', () => {
+  const at = v3(100, 50, 20), WIDE = 175, go = (n = 140): { l: Partial<Grain>[]; p: Particles } => { const l: Partial<Grain>[] = [], p = new Particles(900); handfuls(at, 90, WIDE, n, LIGHT, new Rng(5), (g) => { l.push(g); p.add(g); }); return { l, p }; }, seen = (p: Particles): V3[] => { const n = p.write(); return Array.from({ length: n }, (_, i) => v3(p.a[i * 4]! - at.x, p.a[i * 4 + 1]! - at.y, p.a[i * 4 + 2]! - at.z)); }, run = (p: Particles, sec: number): void => { for (let t = 0; t < sec; t += 1 / 60) p.step(1 / 60); }, half = (l: V3[]): number => l.map((q) => q.z).sort((a, b) => a - b)[l.length >> 1]!;
+  it('comes from both ends of their row and from behind it, as many as are wanted', () => { const { l } = go(); expect(l).toHaveLength(140); expect(l.filter((g) => g.p!.x > at.x)).toHaveLength(70); for (const g of l) { expect(Math.abs(g.p!.x - at.x)).toBeGreaterThan(WIDE * 0.75); expect(Math.abs(g.p!.x - at.x)).toBeLessThan(WIDE); expect(g.p!.y).toBeLessThan(at.y); expect(g.p!.z - at.z).toBeLessThan(50); expect(g.v!.z).toBeGreaterThan(200); } });
+  it('stands over their heads after a second, spread from one end to the other, and sinks slowly', () => { const { p } = go(); run(p, 1); const up = seen(p); expect(up).toHaveLength(140); expect(half(up)).toBeGreaterThan(90); expect(Math.max(...up.map((q) => q.z))).toBeLessThan(200); expect(up.filter((q) => Math.abs(q.x) < 60).length).toBeGreaterThan(18); run(p, 2.5); const on = seen(p); expect(half(on)).toBeLessThan(half(up) - 35); expect(half(on)).toBeGreaterThan(20); run(p, 6); expect(seen(p)).toHaveLength(0); });
 });
 
 describe('a bullet that meets a helmet', () => {

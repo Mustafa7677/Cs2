@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { newCup, OWN, rivalOf } from '../Game/cup.ts';
 import { BOMB, MONEY } from '../Config/index.ts';
 import type { Fighter } from '../Game/fighter.ts';
 import { CALLS, HOW, type Call, type GameEvent } from '../Game/session.ts';
@@ -8,6 +9,7 @@ import { v3 } from '../Physics/vec.ts';
 import { boardOf, columnsOf, fallOf, lineOf, radioOf, reportOf, sumOf, whomOf, type Board, type FallLine } from '../UI/boardMath.ts';
 import { language, say, setLanguage } from '../UI/text.ts';
 import { weapon } from '../Weapons/defs.ts';
+import { cupMatch } from './cupMatch.ts';
 import { Pilot } from './pilot.ts';
 
 describe('the table of a match with the bomb', () => {
@@ -59,4 +61,8 @@ describe('what else the display tells', () => {
     const place = lineOf({ ...w, what: 'foe' }, map); expect(place).toMatch(/^Enemy here: ./); expect(lineOf({ ...w, what: 'help' }, map).split(': ')[1]).toBe(place.split(': ')[1]); expect(lineOf({ ...w, what: 'thanks' }, map)).toBe('Thanks'); expect(lineOf({ ...w, what: 'foe', p: v3(9e5, 9e5, 0) }, map), 'nowhere').toBe('Enemy here'); setLanguage(was);
   });
   it('the time to look at a result is long enough to read it', () => { expect(BOMB.shown).toBeGreaterThanOrEqual(6); });
+  it('calls the teams of a cup by their names, on whichever side they stand', () => {
+    const c = newCup(1, 6), m = cupMatch(c), r = rivalOf(c)!, of = (): (string | null)[] => boardOf(m)!.tables.map((t) => t.club); expect(of()[DEFEND === m.me.team ? 0 : 1]).toBe(OWN); expect(of().filter((x) => x !== OWN)).toEqual([r.id]); const was = of(); for (const f of m.all) m.swap(f); expect(of()).toEqual([...was].reverse());
+    expect(boardOf(new Pilot({ bots: 9 }).m)!.tables.map((t) => t.club), 'not in other matches').toEqual([null, null]);
+  });
 });

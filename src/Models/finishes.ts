@@ -143,6 +143,28 @@ export const FINISH_LOOKS: Readonly<Record<string, Finish>> = {
       });
     },
   },
+  // the wing of a golden eagle: feathers over feathers, barred, with tips of gold
+  qyran: {
+    size: 7.5, rough: 0.5, inks: { gap: ['#150c07', 0], edge: ['#c58f45', 0.2], body: ['#54331c', 0], bar: ['#2b180d', 0], gold: ['#e9b04a', 0.85], shaft: ['#f3ddb0', 0] },
+    draw(g, c) {
+      ground(g, c.gap!); const feather = (k: number, long: number, ink: string): void => { g.fillStyle = ink; g.beginPath(); g.moveTo(-0.5 * k, -0.7); g.lineTo(0.5 * k, -0.7); g.bezierCurveTo(0.6 * k, 0.3, 0.52 * k, 0.95 * long, 0, 1.42 * long); g.bezierCurveTo(-0.52 * k, 0.95 * long, -0.6 * k, 0.3, -0.5 * k, -0.7); g.fill(); };
+      for (let j = 8; j >= -3; j--) for (let i = -1; i < 6; i++) at(g, (i + (((j % 2) + 2) % 2 ? 0.5 : 0) + 0.25) / 5, (j + 0.5) / 6, 1 / 5, 0, () => { feather(1.06, 1.04, c.gap!); feather(0.97, 1, c.edge!); feather(0.83, 0.95, c.body!);
+        for (const [y, w] of [[-0.18, 0.38], [0.16, 0.4], [0.5, 0.37], [0.82, 0.26]] as const) line(g, 0.12, c.bar!, () => { g.moveTo(-w, y - 0.14); g.lineTo(0, y + 0.06); g.lineTo(w, y - 0.14); });
+        shape(g, [[-0.2, 0.98], [0, 0.86], [0.2, 0.98], [0, 1.32]], c.gold!); line(g, 0.055, c.shaft!, () => { g.moveTo(0, -0.7); g.lineTo(0, 1.22); }); });
+    },
+  },
+  // garnets and turquoise in cells of gold, with rings of grains, as the jewellers of the great steppe set them
+  zhauhar: {
+    size: 6.5, rough: 0.16, inks: { gold: ['#d79c2f', 1], deep: ['#5f340b', 0.8], bright: ['#ffe08c', 1], garnet: ['#780919', 0.3], flame: ['#d53645', 0.3], teal: ['#17a79c', 0.1], pale: ['#c4f5ea', 0.1] },
+    draw(g, c) {
+      ground(g, c.gold!); const stone = (x: number, y: number, a: number, b: number, ink: string, glow: string): void => { const drop = (k: number, fill: string): void => { g.fillStyle = fill; g.beginPath(); g.moveTo(x, y + b * k); g.bezierCurveTo(x + a * 1.1 * k, y + b * 0.1, x + a * 1.25 * k, y - b * k, x, y - b * k); g.bezierCurveTo(x - a * 1.25 * k, y - b * k, x - a * 1.1 * k, y + b * 0.1, x, y + b * k); g.fill(); }; drop(1.28, c.deep!); drop(1, ink); g.fillStyle = glow; g.beginPath(); g.ellipse(x - a * 0.28, y - b * 0.42, a * 0.26, b * 0.22, 0, 0, TAU); g.fill(); };
+      round(g, () => {
+        for (const [x, y] of [[0.25, 0.25], [0.75, 0.75]] as const) at(g, x, y, 1, 0, () => { for (let i = 0; i < 8; i++) at(g, 0, 0, 1, (i * TAU) / 8, () => stone(0, -0.147, 0.043, 0.064, c.garnet!, c.flame!)); disc(g, 0, 0, 0.071, c.deep!); disc(g, 0, 0, 0.058, c.teal!); disc(g, -0.017, -0.019, 0.016, c.pale!); for (let i = 0; i < 32; i++) at(g, 0, 0, 1, (i * TAU) / 32, () => { disc(g, 0, -0.237, 0.0125, c.deep!); disc(g, 0, -0.239, 0.0095, c.bright!); }); });
+        for (const [x, y] of [[0.75, 0.25], [0.25, 0.75]] as const) at(g, x, y, 1, 0, () => { const cell = (k: number, ink: string): void => { const s = 0.236 * k, m = 0.118 * k; g.fillStyle = ink; g.beginPath(); g.moveTo(-s, -s); g.quadraticCurveTo(0, -m, s, -s); g.quadraticCurveTo(m, 0, s, s); g.quadraticCurveTo(0, m, -s, s); g.quadraticCurveTo(-m, 0, -s, -s); g.fill(); }; cell(1.05, c.deep!); cell(0.97, c.garnet!);
+          for (let i = 0; i < 4; i++) at(g, 0, 0, 1, (i * TAU) / 4, () => { shape(g, [[0.03, -0.085], [0.16, -0.172], [0.088, -0.09]], c.flame!); line(g, 0.013, c.gold!, () => { g.moveTo(0, 0); g.lineTo(0, -0.17); g.moveTo(0.062, -0.062); g.lineTo(0.235, -0.235); }); }); disc(g, 0, 0, 0.071, c.deep!); disc(g, 0, 0, 0.063, c.gold!); shape(g, rhomb(0, 0, 0.05), c.deep!); shape(g, rhomb(0, 0, 0.041), c.teal!); shape(g, rhomb(-0.008, -0.01, 0.016), c.pale!); });
+      });
+    },
+  },
 };
 
 const PAINT = ['guncoat', 'polymer', 'plastic', 'gunwood'], OTHER: Readonly<Record<string, readonly string[]>> = { tulki: [...PAINT, 'gunmetal'], aibalta: [...PAINT, 'bright'], qanjar: ['bright'] };

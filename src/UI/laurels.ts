@@ -3,6 +3,7 @@ import type { Career, News, Result } from '../Game/career.ts';
 import { finishPicture } from '../Models/finishes.ts';
 import { meter } from './careerPage.ts';
 import { gainOf, toldOf, type Told } from './careerMath.ts';
+import { goblet } from './crests.ts';
 import { calm, el } from './dom.ts';
 import { medalSign, rankSign, sunSign } from './emblems.ts';
 import { Teller } from './laurelMath.ts';
@@ -12,7 +13,7 @@ export interface LaurelDeeds { career(): Career; /** The next thing to be told. 
 /** Points along the side of an ornament; so many pieces of news stand under a table; milliseconds until a bar is full. */
 const FINE = 64, MOST = 3, FILLS = 1100;
 
-const pictureOf = ({ picture: p }: Told): Element => ('rank' in p ? rankSign(p.rank) : 'medal' in p ? medalSign(p.medal, p.grade) : 'finish' in p ? finishPicture(p.finish, FINE) : sunSign(p.sign, p.metal));
+const pictureOf = ({ picture: p }: Told): Element => ('rank' in p ? rankSign(p.rank) : 'medal' in p ? medalSign(p.medal, p.grade) : 'finish' in p ? finishPicture(p.finish, FINE) : 'cup' in p ? goblet(p.cup) : sunSign(p.sign, p.metal));
 
 /** The first pieces of news side by side, and how many more there are; nothing where nothing is new. */
 export function freshList(news: readonly Told[]): HTMLElement | null { const l = news.slice(0, MOST).map((t) => { const e = el('li', '', pictureOf(t), el('span', '', el('small', '', t.head), t.line)); e.title = `${t.head}: ${t.line}`; return e; }), more = news.length - l.length; return l.length ? el('ul', 'fresh', ...l, more > 0 ? el('li', 'more', `+${more}`) : null) : null; }

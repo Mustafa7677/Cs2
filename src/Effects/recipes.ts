@@ -63,6 +63,11 @@ export function shashu(at: V3, way: number, wide: number, low: number, n: number
   const d = forwardVec(0, way); for (let i = Math.round(n); i > 0; i--) { const s = r.range(-wide, wide), a = r.range(-70, 75); add({ kind: KIND.CHIP, p: v3(at.x + d.y * s + d.x * a, at.y - d.x * s + d.y * a, at.z + r.range(low, 150)), v: v3(r.range(-13, 13), r.range(-13, 13), r.range(-34, -18)), size: r.range(0.42, 0.95), life: r.range(4.5, 7.5), color: times(BITS[Math.floor(r.next() * BITS.length)]!, light, r.range(0.75, 1.25)), alpha: 1, gravity: 0.034, drag: 1.1, spin: r.range(-7, 7), rise: 0, floor: at.z }); }
 }
 
+/** Handfuls of the same thrown up from behind both ends of their row: they stand over the heads for a moment and come down on everybody. */
+export function handfuls(at: V3, way: number, wide: number, n: number, light: RGB, r: Rng, add: Add): void {
+  const d = forwardVec(0, way); for (let i = Math.round(n) - 1; i >= 0; i--) { const end = i % 2 ? 1 : -1, s = end * wide * r.range(0.8, 0.92), a = r.range(-34, -14), to = -end * r.range(-40, 330), on = r.range(-50, 90); add({ kind: KIND.CHIP, p: v3(at.x + d.y * s + d.x * a, at.y - d.x * s + d.y * a, at.z + r.range(20, 44)), v: v3(d.y * to + d.x * on, d.y * on - d.x * to, r.range(250, 440)), size: r.range(0.42, 0.95), life: r.range(4.5, 7.5), color: times(BITS[Math.floor(r.next() * BITS.length)]!, light, r.range(0.75, 1.25)), alpha: 1, gravity: 0.075, drag: 2.4, spin: r.range(-9, 9), rise: 0, floor: at.z }); }
+}
+
 /** A bullet rings a helmet: sparks fly back from it, and for a moment it shines like a star. */
 export function helmet(p: V3, n: V3, dir: V3, r: Rng, much: number, add: Add): void {
   const k = -2 * dot(dir, n), back = norm(v3(dir.x + n.x * k, dir.y + n.y * k, dir.z + n.z * k + 0.25)), at = v3(p.x + n.x, p.y + n.y, p.z + n.z); add({ kind: KIND.GLOW, p: at, size: 7, grow: 46, life: 0.09, color: [26, 19, 9], alpha: 0, rise: 0 });

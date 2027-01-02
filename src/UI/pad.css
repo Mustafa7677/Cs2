@@ -30,6 +30,8 @@
 @media (max-width: 760px) { .fingers:has(> .call:not([hidden])) ~ .pad .b-put.gun:not(.moved) { visibility: hidden; } }
 /* in the break between two halves: below the pause, in the place that the table leaves free */
 .pad .b-ready.aside { left: auto; translate: none; top: calc(var(--u) * 3.2 + 13vmin * var(--k, 1) + var(--edge-t)); right: calc(1.5vmin + var(--edge-r)); bottom: auto; width: 20vmin; height: auto; min-height: 30vmin; border-radius: calc(var(--u) * 1); overflow: hidden; font-size: calc(var(--h3) * 1.05); text-align: center; white-space: normal; } .b-ready.aside span { flex: 1; flex-direction: column; gap: 1.4vmin; padding: 1vmin .4vmin; font-size: 1em; } .pad .b-ready.aside svg { width: 8vmin; height: 8vmin; } .b-ready.aside.on { opacity: .8; }
+/* upright the table takes the whole width, and the button stands below it */
+@media (max-aspect-ratio: 1/1) { .pad .b-ready.aside { left: 50%; right: auto; translate: -50% 0; top: auto; bottom: calc(var(--u) * 3 + var(--edge-b)); width: 52vmin; min-height: 15vmin; } .b-ready.aside span { flex-direction: row; } }
 .pad .moved { left: var(--at-x); top: var(--at-y); right: auto; bottom: auto; translate: -50% -50%; }
 
 /* one strip between the two thumbs: health and armor, what one carries, rounds */
@@ -92,5 +94,5 @@
   .fallen:has(+ .watch) { margin-bottom: calc(var(--arrow) + var(--u) * 1.6); } .fallen:has(+ .watch[hidden]) { margin-bottom: calc(var(--row) + var(--arrow) + var(--u) * 2.8); } .fingers .toll { bottom: calc(var(--rim) + var(--row) + var(--arrow) + var(--u) * 2.8); }
   /* a low one has no room for both: the green button at the top does the same */
   @media (max-height: 690px) { .near.fingers { --off: 0px; } .hud:has(> .call:not([hidden])) ~ .pad .near .ask { visibility: hidden; } }
-  .rounds .more { display: none; } .rounds td:first-child { min-width: 7em; } .rounds :is(th + th, td + td) { padding-left: calc(var(--u) * 1.6); } .board header > * { white-space: normal; } .hud.fingers .tips { max-width: 90vw; } .fingers .told { top: calc(var(--asked) + var(--u) * 10.6); max-width: 94vw; } .fingers .spray { right: calc(var(--u) * 2 + var(--edge-r)); top: calc(var(--u) * 11.6 + 13vmin * var(--k, 1) + var(--edge-t)); }
+  .rounds .more { display: none; } .rounds td:first-child { min-width: min(7em, 26vw); } .rounds :is(th + th, td + td) { padding-left: min(var(--u) * 1.6, 1.2vw); } .rounds th + th { font-size: min(var(--h3), 3.1vw); } .board header > * { white-space: normal; } .hud.fingers .tips { max-width: 90vw; } .fingers .told { top: calc(var(--asked) + var(--u) * 10.6); max-width: 94vw; } .fingers .spray { right: calc(var(--u) * 2 + var(--edge-r)); top: calc(var(--u) * 11.6 + 13vmin * var(--k, 1) + var(--edge-t)); }
 }

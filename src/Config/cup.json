@@ -1,0 +1,63 @@
+{
+  "note": "The cup: eight teams, three matches to win it. The player has one of the teams; what the others do among themselves is only reckoned.",
+  "cup": {
+    "goals": { "value": [5, 5, 7], "unit": "rounds", "source": "own", "confidence": "DESIGN", "note": "Rounds that win the quarter-final, the semi-final and the final: about ten minutes each, a quarter of an hour for the last one" },
+    "bronze": { "value": [0, 1, 1], "unit": "strength of the bots", "source": "own", "confidence": "DESIGN" },
+    "silver": { "value": [1, 2, 2], "unit": "strength of the bots", "source": "own", "confidence": "DESIGN" },
+    "gold": { "value": [2, 3, 3], "unit": "strength of the bots", "source": "own", "confidence": "DESIGN" },
+    "xp": { "value": [300, 600, 1200], "unit": "experience", "source": "own", "confidence": "DESIGN", "note": "For the cup itself, beside what its matches bring" },
+    "edge": { "value": 0.036, "unit": "chance of a round", "source": "own", "confidence": "DESIGN", "note": "How much more often the stronger one of two teams wins a round, for every step between them" }
+  },
+  "towns": ["sarai", "otyrar", "syganaq", "taraz", "almaty"],
+  "teams": [
+    {
+      "id": "horses", "strength": 1, "town": "syganaq", "begins": 1, "star": "Құлагер", "players": ["Құлагер", "Байшұбар", "Ақбоз", "Керқұла", "Қарагер"],
+      "name": { "kk": "Сарыарқа тұлпарлары", "ru": "Скакуны Сарыарки", "en": "Horses of Saryarqa" },
+      "short": { "kk": "Тұлпарлар", "ru": "Скакуны", "en": "Horses" },
+      "line": { "kk": "Қала бойынша шашырап, осал жерді іздейді.", "ru": "Рассыпаются по городу и ищут слабое место.", "en": "They spread over the town and look for a weak spot." },
+      "manner": { "styles": { "spread": 3, "split": 1.4, "storm": 0.5, "rush": 0.5, "feint": 0.5 }, "snipers": 0.4, "daring": 0.1, "wishes": ["shegirtke", "tarlan", "tarpan"], "often": 0.3 }
+    },
+    {
+      "id": "snakes", "strength": 2, "town": "taraz", "begins": 1, "star": "Айдаһар", "players": ["Айдаһар", "Оқжылан", "Шұбар", "Ызғар", "Құмшы"],
+      "name": { "kk": "Мойынқұм жыландары", "ru": "Змеи Мойынкума", "en": "Snakes of Moyynqum" },
+      "short": { "kk": "Жыландар", "ru": "Змеи", "en": "Snakes" },
+      "line": { "kk": "Екі жақтан келеді, алдап та соғады.", "ru": "Заходят с двух сторон и любят обманывать.", "en": "They come from two sides and love to deceive." },
+      "manner": { "styles": { "split": 3, "feint": 3, "spread": 0.7, "storm": 0.5, "rush": 0.3 }, "snipers": 0.3, "daring": -0.1, "wishes": ["borsyq", "saryshaian"], "often": 0.25 }
+    },
+    {
+      "id": "wolves", "strength": 3, "town": "sarai", "begins": 1, "star": "Көкжал", "players": ["Көкжал", "Арлан", "Сырттан", "Қасқа", "Бөлтірік"],
+      "name": { "kk": "Ұлытау бөрілері", "ru": "Волки Улытау", "en": "Wolves of Ulytau" },
+      "short": { "kk": "Бөрілер", "ru": "Волки", "en": "Wolves" },
+      "line": { "kk": "Бірден бәрі бірге шабуылдайды.", "ru": "Нападают сразу и все вместе.", "en": "They attack at once and all together." },
+      "manner": { "styles": { "rush": 4, "storm": 1, "spread": 0.4, "split": 0.5, "feint": 0.2 }, "snipers": 0.15, "daring": 0.2, "wishes": ["ara", "qarlygash", "borsyq", "shegirtke"], "often": 0.3 }
+    },
+    {
+      "id": "rams", "strength": 4, "town": "otyrar", "begins": 2, "star": "Шерқала", "players": ["Шерқала", "Бозжыра", "Үстірт", "Қошқар", "Жартас"],
+      "name": { "kk": "Маңғыстау арқарлары", "ru": "Архары Мангистау", "en": "Rams of Mangystau" },
+      "short": { "kk": "Арқарлар", "ru": "Архары", "en": "Rams" },
+      "line": { "kk": "Түтін мен оттың артынан ауыр қарумен кіреді.", "ru": "Идут за дымом и огнём с тяжёлым оружием.", "en": "They follow smoke and fire with heavy guns." },
+      "manner": { "styles": { "storm": 3.5, "split": 0.8, "spread": 0.5, "rush": 0.6, "feint": 0.5 }, "snipers": 0.1, "daring": 0, "wishes": ["bura", "nar", "ayu", "kirpi", "qaban"], "often": 0.4 }
+    },
+    {
+      "id": "falcons", "strength": 5, "town": "otyrar", "begins": 1, "star": "Ақсұңқар", "players": ["Ақсұңқар", "Лашын", "Қаршыға", "Тұйғын", "Ителгі"],
+      "name": { "kk": "Сыр сұңқарлары", "ru": "Соколы Сырдарьи", "en": "Falcons of Syr Darya" },
+      "short": { "kk": "Сұңқарлар", "ru": "Соколы", "en": "Falcons" },
+      "line": { "kk": "Ақшасы аз болса да тәуекелге барады.", "ru": "Рискуют, даже когда мало денег.", "en": "They take risks even when they have little money." },
+      "manner": { "styles": { "rush": 1.8, "split": 2, "spread": 0.8, "storm": 1, "feint": 0.6 }, "snipers": 0.6, "daring": 0.35, "wishes": ["burkit", "lashyn"], "often": 0.3 }
+    },
+    {
+      "id": "leopards", "strength": 6, "town": "almaty", "begins": 2, "star": "Ілбіс", "players": ["Ілбіс", "Талғар", "Шарын", "Көксу", "Іле"],
+      "name": { "kk": "Жетісу барыстары", "ru": "Барсы Жетысу", "en": "Leopards of Zhetisu" },
+      "short": { "kk": "Барыстар", "ru": "Барсы", "en": "Leopards" },
+      "line": { "kk": "Шыдамды: алдымен жиналады, сосын бірге кіреді.", "ru": "Терпеливы: сначала собираются, потом входят вместе.", "en": "Patient: they gather first and then go in together." },
+      "manner": { "styles": { "storm": 2.4, "feint": 1.8, "spread": 1, "split": 1, "rush": 0.2 }, "snipers": 0.7, "daring": -0.25, "wishes": [], "often": 0 }
+    },
+    {
+      "id": "eagles", "strength": 7, "town": "syganaq", "begins": 2, "star": "Мұзбалақ", "players": ["Мұзбалақ", "Ақиық", "Мұзтау", "Берел", "Марқакөл"],
+      "name": { "kk": "Алтай бүркіттері", "ru": "Беркуты Алтая", "en": "Eagles of Altai" },
+      "short": { "kk": "Бүркіттер", "ru": "Беркуты", "en": "Eagles" },
+      "line": { "kk": "Мергендері алыстан аңдиды, сирек қателеседі.", "ru": "Их снайперы ждут вдали и редко ошибаются.", "en": "Their snipers wait far away and seldom miss." },
+      "manner": { "styles": { "spread": 2, "storm": 1.6, "split": 1.2, "feint": 1, "rush": 0.3 }, "snipers": 1, "daring": -0.1, "wishes": ["jebe", "dauyl"], "often": 0.25 }
+    }
+  ]
+}

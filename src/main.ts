@@ -5,6 +5,7 @@ import './UI/stall.css';
 import './UI/pad.css';
 import './UI/finale.css';
 import './UI/trial.css';
+import './UI/cup.css';
 import { App } from './Client/app.ts';
 import { mountTowns } from './Editor/towns.ts';
 import { held, hold, Logbook } from './Client/logbook.ts';

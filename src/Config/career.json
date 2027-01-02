@@ -100,6 +100,8 @@
     { "id": "ot", "need": { "level": 30 }, "name": { "kk": "Жалын", "ru": "Пламя", "en": "Flame" } },
     { "id": "aspan", "need": { "tasks": 21 }, "name": { "kk": "Аспан", "ru": "Небо", "en": "Sky" } },
     { "id": "batyr", "need": { "rank": 8 }, "name": { "kk": "Батыр сауыты", "ru": "Доспех батыра", "en": "Batyr's armor" } },
-    { "id": "altyn", "need": { "gun": 100 }, "name": { "kk": "Алтын адам", "ru": "Золотой человек", "en": "Golden man" } }
+    { "id": "altyn", "need": { "gun": 100 }, "name": { "kk": "Алтын адам", "ru": "Золотой человек", "en": "Golden man" } },
+    { "id": "qyran", "need": { "cup": 1 }, "name": { "kk": "Бүркіт қанаты", "ru": "Крыло беркута", "en": "Eagle's wing" } },
+    { "id": "zhauhar", "need": { "cup": 2 }, "name": { "kk": "Жауһар", "ru": "Самоцветы", "en": "Garnets and gold" } }
   ]
 }

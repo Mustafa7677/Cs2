@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { careerOf, FINISHES, levelOf, MEDALS, newCareer, PLACING, RANKS, TASKS, today, type Career, type News } from '../Game/career.ts';
-import { ladderOf, lineOf, needOf, statsOf, taskLines, toldOf } from '../UI/careerMath.ts';
+import { cupsWon, ladderOf, lineOf, needOf, statsOf, taskLines, toldOf } from '../UI/careerMath.ts';
 import { setLanguage } from '../UI/text.ts';
 import { weapon } from '../Weapons/defs.ts';
 
@@ -16,6 +16,8 @@ describe('the words about a career', () => {
     expect(l.get('fallsFor')).toBe('2.06'); expect(l.get('accuracy')).toBe('25%'); expect(l.get('heads')).toBe('24%'); expect(l.get('matchesWon')).toBe('6 / 10'); expect(l.get('timePlayed')).toBe('2 h 5 min'); expect(l.get('favourite')).toBe(weapon('qasqyr').name); expect(l.get('longest')).toBe('9'); expect(l.get('mostFalls')).toBe('21');
   });
   it('say nothing that is not known yet', () => { setLanguage('en'); const l = new Map(statsOf(newCareer()).map(([k, v]) => [k, v])); expect(l.get('accuracy')).toBe('–'); expect(l.get('fallsFor')).toBe('–'); expect(l.get('favourite')).toBe('–'); expect(l.get('timePlayed')).toBe('0 min'); });
+  it('say how many cups of each metal have been won', () => { const c = newCareer(); c.cups = [2, 0, 1]; for (const lang of ['kk', 'ru', 'en'] as const) { setLanguage(lang); const l = cupsWon(c); expect(l.map((x) => [x.tier, x.n])).toEqual([[0, 2], [1, 0], [2, 1]]); expect(new Set(l.map((x) => x.line)).size).toBe(3); for (const x of l) { expect(x.line).toContain(String(x.n)); expect(x.line.length).toBeGreaterThan(8); } } setLanguage('kk'); expect(cupsWon(c)[0]!.line).toBe('Қола кубок: 2'); });
+  it('say which cup has to be won for a finish', () => { const words = new Set<string>(); for (const lang of ['kk', 'ru', 'en'] as const) { setLanguage(lang); for (const tier of [1, 2]) words.add(needOf({ cup: tier })); } setLanguage('kk'); expect(words.size).toBe(6); expect(needOf({ cup: 1 })).toContain('Күміс кубок'); expect(needOf({ cup: 2 })).toContain('Алтын кубок'); });
   it('say what opens each finish', () => { for (const lang of ['kk', 'ru', 'en'] as const) { setLanguage(lang); for (const f of FINISHES) { const s = needOf(f.need); expect(s).not.toContain('{'); expect(s.length).toBeGreaterThan(8); const n = f.need.level ?? f.need.tasks ?? f.need.gun; if (n) expect(s).toContain(String(n)); } } });
   it('announce everything that can be new', () => {
     setLanguage('kk'); const all: News[] = [{ kind: 'level', n: 5 }, { kind: 'task', id: TASKS[0]!.id }, { kind: 'day' }, { kind: 'medal', id: MEDALS[0]!.id, grade: 2 }, { kind: 'finish', id: FINISHES[0]!.id, gun: null }, { kind: 'finish', id: FINISHES.find((f) => f.need.gun)!.id, gun: 'qasqyr' }, { kind: 'rank', index: 3, up: true }, { kind: 'rank', index: 2, up: false }];

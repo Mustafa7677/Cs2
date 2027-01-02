@@ -1,5 +1,6 @@
 /** What the display tells about a round with the bomb, worked out apart from the page so that it can be tested. */
 import { BOMB } from '../Config/index.ts';
+import { OWN, type Entrant } from '../Game/cup.ts';
 import { foes, type Fighter } from '../Game/fighter.ts';
 import type { Match } from '../Game/match.ts';
 import type { Left } from '../Game/roll.ts';
@@ -8,6 +9,7 @@ import type { GameEvent } from '../Game/session.ts';
 import { ATTACK, DEFEND, startOf, type Best, type Siege, type SiteId, type Stage } from '../Game/siege.ts';
 import type { Site } from '../Maps/types.ts';
 import { v3, type V3 } from '../Physics/vec.ts';
+import { clubOf, ROUNDS } from './cupMath.ts';
 import type { Mark } from './radar.ts';
 import type { TextKey } from './text.ts';
 
@@ -15,20 +17,20 @@ import type { TextKey } from './text.ts';
 const HIGH = 72, LOW = 26;
 /** Whoever stands so close to the bomb, HU, sees it without a sign. */
 const NEAR = 130;
-type Field = Pick<Match, 'me' | 'all' | 'people'>;
+type Field = Pick<Match, 'me' | 'all' | 'people' | 'clash'>;
 
 /** Time as on a clock; a second that has begun counts whole. */
 export const clock = (sec: number): string => { const n = Math.max(0, Math.ceil(sec - 1e-3)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
 /** Somebody on the plate. Health, bomb and tools are known of the own side only. */
 export interface Tag { id: number; name: string; me: boolean; up: boolean; hp: number | null; bomb: boolean; tools: boolean }
 /** A side on the plate: people on their feet and rounds won. */
-export interface Half { team: number; wins: number; up: number; tags: Tag[] }
+export interface Half { team: number; /** The team of a cup that plays on this side. */ club: Entrant | null; wins: number; up: number; tags: Tag[] }
 /** `site`: where the bomb ticks; `short`: the last seconds; `word`, `of`: what stands below the clock; `calm`: nobody fights for the round yet, or any more for this half. Defenders stand on the left, attackers on the right. */
 export interface Plate { round: number; stage: Stage; time: string; short: boolean; site: SiteId | null; word: TextKey; of: string | number; calm: boolean; halves: [Half, Half] }
 /** Seconds that count as the last ones. */
 const LAST = 10;
 export function plateOf(m: Field, s: Siege, digits = true): Plate {
-  const half = (team: number): Half => { const own = team === m.me.team, l = m.all.filter((f) => f.team === team).sort((a, b) => Number(b === m.me) - Number(a === m.me) || a.id - b.id); return { team, wins: s.wins[team - 1]!, up: l.filter((f) => f.dead <= 0).length, tags: l.map((f) => ({ id: f.id, name: f.name, me: f === m.me, up: f.dead <= 0, hp: own ? Math.ceil(f.hp) : null, bomb: own && s.bomb.by === f, tools: own && f.tools })) }; };
+  const half = (team: number): Half => { const own = team === m.me.team, l = m.all.filter((f) => f.team === team).sort((a, b) => Number(b === m.me) - Number(a === m.me) || a.id - b.id); return { team, club: clubOf(m.clash, own), wins: s.wins[team - 1]!, up: l.filter((f) => f.dead <= 0).length, tags: l.map((f) => ({ id: f.id, name: f.name, me: f === m.me, up: f.dead <= 0, hp: own ? Math.ceil(f.hp) : null, bomb: own && s.bomb.by === f, tools: own && f.tools })) }; };
   const site = s.stage === 'ticking' ? s.bomb.site : null, warm = s.stage === 'warm', { rest } = s;
   return { round: s.round, stage: s.stage, time: site && !digits ? '' : clock(rest ? rest.left : s.left), word: site ? 'bombAt' : warm ? 'warmUp' : rest ? 'timeout' : 'round', of: site ?? (warm || rest ? '' : s.round), calm: warm || s.still, short: (s.stage === 'hunt' || (s.stage === 'ticking' && digits)) && s.left <= LAST, site, halves: [half(DEFEND), half(ATTACK)] };
 }
@@ -36,13 +38,14 @@ export function plateOf(m: Field, s: Siege, digits = true): Plate {
 /** Seconds for which nothing covers the picture when the bomb goes off. */
 export const SHOW = 1.3;
 /** The occasions on which something is called out over the picture. */
-export type News = 'ready' | 'planted' | 'over' | 'start' | 'rest' | 'lone';
-/** `team`: the side in whose colour it stands; `n`: the number that belongs into the line; `note`: what is special about this round, or who has planted the bomb; `whose`: the name that belongs into it. */
-export interface Call { head: TextKey; line: TextKey; n: number | null; site: SiteId | null; team: number; note: TextKey | null; whose: string; best: { who: number; name: string; me: boolean; feat: Best['feat']; /** What for, with `n` in it. */ line: TextKey; n: number } | null }
+export type News = 'rivals' | 'ready' | 'planted' | 'over' | 'start' | 'rest' | 'lone';
+/** `teams`: who meets whom in a cup, the own one first; `team`: the side in whose colour it stands; `n`: the number that belongs into the line; `note`: what is special about this round, or who has planted the bomb; `whose`: the name that belongs into it. */
+export interface Call { teams: [Entrant, Entrant] | null; head: TextKey; line: TextKey; n: number | null; site: SiteId | null; team: number; note: TextKey | null; whose: string; best: { who: number; name: string; me: boolean; feat: Best['feat']; /** What for, with `n` in it. */ line: TextKey; n: number } | null }
 const LONE = { me: 'leftMe', mate: 'leftMate', foe: 'leftFoe' } as const, FEAT = { falls: 'bestFalls', planted: 'bestPlanted', defused: 'bestDefused' } as const;
 /** `changed`: the player was on the other side before; `left`: who is the last one of their side. */
 export function callOf(n: News, s: Siege, m: Match, changed: boolean, left: Left = 'me'): Call {
-  const { me } = m, attack = me.team === ATTACK, plain = { n: null, site: null, note: null, whose: '', best: null };
+  const { me } = m, attack = me.team === ATTACK, plain = { teams: null, n: null, site: null, note: null, whose: '', best: null };
+  if (n === 'rivals' && m.clash) return { ...plain, teams: me.team === DEFEND ? [OWN, m.clash.rival] : [m.clash.rival, OWN], head: ROUNDS[m.clash.stage]!, line: 'starOf', whose: m.clash.star, team: me.team };
   if (s.terms.laid && (n === 'ready' || n === 'start')) return { ...plain, head: n === 'start' ? 'startsNow' : attack ? 'holdSite' : 'takeSite', line: attack ? 'holdTask' : 'takeTask', site: s.bomb.site, team: me.team, note: n === 'start' ? null : s.wins.some((w) => w >= s.target - 1) ? 'matchPoint' : changed ? (attack ? 'nowAttack' : 'nowDefend') : s.fresh ? 'pistolRound' : s.round === s.part.last ? 'lastOfHalf' : null };
   if (n === 'ready') return { ...plain, head: attack ? (changed ? 'nowAttack' : 'youAttack') : changed ? 'nowDefend' : 'youDefend', line: attack ? (s.bomb.by === me ? 'youCarry' : 'plantTask') : 'guardTask', team: me.team, note: s.wins.some((w) => w >= s.target - 1) ? 'matchPoint' : s.fresh ? 'pistolRound' : s.part.extra && s.round === s.part.first && !s.part.turn ? 'extraTime' : s.round === s.part.last ? 'lastOfHalf' : null };
   if (n === 'start') return { ...plain, head: 'startsNow', line: attack ? 'plantTask' : 'guardTask', team: me.team }; if (n === 'rest') { const side = s.rest?.side ?? me.team, left = s.rests[side - 1] ?? 0; return { ...plain, head: side === ATTACK ? 'attRest' : 'defRest', line: left ? 'restsLeft' : 'lastRest', n: left, team: side }; }

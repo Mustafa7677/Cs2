@@ -7,6 +7,7 @@ import { values } from '../Config/params.ts';
 import { MAP_IDS } from '../Maps/registry.ts';
 import type { Text3 } from '../Maps/types.ts';
 import { isGun, isWeapon, type WeaponDef } from '../Weapons/defs.ts';
+import { STAGES, TIERS } from './cup.ts';
 import { DRILLS, gradeOf, type DrillId, type Outcome } from './drill.ts';
 import type { Fighter } from './fighter.ts';
 import { dressable, FINISHES, type Need } from './finery.ts';
@@ -24,7 +25,7 @@ export type Tally = Record<Deed, number>;
 export interface Task { id: string; deed: Deed; of: number; have: number }
 export interface Career {
   v: 1; xp: number; /** Strength in competitive matches. */ rating: number; /** How many of them have been played. */ placed: number; tally: Tally;
-  /** Falls by each weapon, and matches won in each town. */ guns: Record<string, number>; towns: Record<string, number>; /** Longest row of falls without one of the own, and most falls in a match. */ streak: number; most: number; /** Most points in each exercise for the aim, with a mouse and with a finger. */ trials: Partial<Record<DrillId, [number, number]>>;
+  /** Falls by each weapon, and matches won in each town. */ guns: Record<string, number>; towns: Record<string, number>; /** Longest row of falls without one of the own, and most falls in a match. */ streak: number; most: number; /** Most points in each exercise for the aim, with a mouse and with a finger. */ trials: Partial<Record<DrillId, [number, number]>>; /** Cups that have been won, from the easiest to the hardest. */ cups: number[];
   /** The day to which the tasks belong. */ day: string; tasks: Task[]; /** The finish that each weapon wears. */ wears: Record<string, string>; /** The player has looked at what is new since then. */ fresh: boolean;
 }
 
@@ -45,7 +46,7 @@ const SHELVES = data.tasks as readonly (readonly { id: string; deed: Deed; of: n
 export const TASKS = SHELVES.flat();
 
 const none = (): Tally => Object.fromEntries(DEEDS.map((d) => [d, 0])) as Tally;
-export const newCareer = (): Career => ({ v: 1, xp: 0, rating: RANK.start, placed: 0, tally: none(), guns: {}, towns: {}, streak: 0, most: 0, trials: {}, day: '', tasks: [], wears: {}, fresh: false });
+export const newCareer = (): Career => ({ v: 1, xp: 0, rating: RANK.start, placed: 0, tally: none(), guns: {}, towns: {}, streak: 0, most: 0, trials: {}, cups: TIERS.map(() => 0), day: '', tasks: [], wears: {}, fresh: false });
 
 /** Makes a valid career of whatever was stored. */
 export function careerOf(raw: unknown): Career {
@@ -53,7 +54,7 @@ export function careerOf(raw: unknown): Career {
   for (const k of ['xp', 'rating', 'placed', 'streak', 'most'] as const) if (fine(r[k])) c[k] = Math.floor(r[k]);
   const t = some(r.tally); for (const d of DEEDS) if (fine(t[d])) c.tally[d] = Math.floor(t[d]);
   for (const [id, n] of Object.entries(some(r.guns))) if (isWeapon(id) && fine(n)) c.guns[id] = Math.floor(n); for (const [id, n] of Object.entries(some(r.towns))) if (MAP_IDS.includes(id) && fine(n)) c.towns[id] = Math.floor(n);
-  const b = some(r.trials); for (const id of DRILLS) { const x = b[id]; if (Array.isArray(x)) c.trials[id] = [0, 1].map((i) => (fine(x[i]) ? Math.floor(x[i]) : 0)) as [number, number]; }
+  if (Array.isArray(r.cups)) c.cups = c.cups.map((_, i) => { const n: unknown = (r.cups as unknown[])[i]; return fine(n) ? Math.floor(n) : 0; }); const b = some(r.trials); for (const id of DRILLS) { const x = b[id]; if (Array.isArray(x)) c.trials[id] = [0, 1].map((i) => (fine(x[i]) ? Math.floor(x[i]) : 0)) as [number, number]; }
   for (const [id, f] of Object.entries(some(r.wears))) if (dressable(id) && FINISHES.some((x) => x.id === f)) c.wears[id] = f as string;
   if (typeof r.day === 'string' && Array.isArray(r.tasks) && tasksOf(r.day).length) { today(c, r.day); for (const x of c.tasks) { const was = (r.tasks as (Partial<Task> | null)[]).find((y) => y?.id === x.id); if (was && fine(was.have)) x.have = Math.min(x.of, Math.floor(was.have)); } }
   c.fresh = r.fresh === true; return c;
@@ -91,15 +92,17 @@ export function medalsOf(c: Career): { id: string; grade: number; have: number; 
   return MEDALS.map((m) => { const have = m.deed ? c.tally[m.deed] : m.count === 'towns' ? Object.values(c.towns).filter((n) => n > 0).length : m.count === 'trials' ? marksOf(c) : c.streak, grade = m.steps.filter((s) => have >= s).length; return { id: m.id, grade, have, next: m.steps[grade] ?? 0 }; });
 }
 
+/** The tier of the best cup that somebody has won; −1 for none. */
+export const bestCup = (c: Career): number => c.cups.findLastIndex((n) => n > 0);
 /** All finishes for this weapon, whether they are open, and how far that is. */
 export function finishesOf(c: Career, gun: string): { id: string; open: boolean; have: number; of: number }[] {
-  const { level } = levelOf(c.xp), rank = rankOf(c)?.index ?? -1; return FINISHES.map(({ id, need: n }) => { const [have, of] = n.level ? [level, n.level] : n.rank !== undefined ? [rank, n.rank] : n.tasks ? [c.tally.tasks, n.tasks] : [c.guns[gun] ?? 0, n.gun!]; return { id, open: have >= of, have: Math.min(of, Math.max(0, have)), of }; });
+  const { level } = levelOf(c.xp), rank = rankOf(c)?.index ?? -1; return FINISHES.map(({ id, need: n }) => { const [have, of] = n.level ? [level, n.level] : n.rank !== undefined ? [rank, n.rank] : n.tasks ? [c.tally.tasks, n.tasks] : n.cup !== undefined ? [Number(bestCup(c) >= n.cup), 1] : [c.guns[gun] ?? 0, n.gun!]; return { id, open: have >= of, have: Math.min(of, Math.max(0, have)), of }; });
 }
 /** The finish that this weapon wears now. */
 export function wearOf(c: Career, gun: string): string | null { const id = c.wears[gun]; return id && dressable(gun) && finishesOf(c, gun).some((f) => f.id === id && f.open) ? id : null; }
 
 /** Something to be told: a new level, a task or all of a day done, a medal, a finish (for one weapon only, or for all), another rank. */
-export type News = { kind: 'level'; n: number } | { kind: 'task'; id: string } | { kind: 'day' } | { kind: 'medal'; id: string; grade: number } | { kind: 'finish'; id: string; gun: string | null } | { kind: 'rank'; index: number; up: boolean };
+export type News = { kind: 'level'; n: number } | { kind: 'task'; id: string } | { kind: 'day' } | { kind: 'medal'; id: string; grade: number } | { kind: 'finish'; id: string; gun: string | null } | { kind: 'rank'; index: number; up: boolean } | { kind: 'cup'; tier: number };
 /** What a match has brought. */
 export interface Result { won: boolean; /** Experience in all of it. */ xp: number; /** That of the player before. */ before: number; /** Change of the rating; null where it does not count. */ rating: number | null }
 
@@ -159,7 +162,7 @@ export class Ledger extends Book {
   /** The match is over. */
   private end(): void {
     const { m, c } = this, won = m.winner === m.me || (m.me.team > 0 && m.winner === m.me.team), town = m.map.meta.id, time = m.time - this.since; this.closed = true; this.add('matches'); this.add('seconds', Math.round(time)); if (won) { this.add('wins'); this.opens(() => { c.towns[town] = (c.towns[town] ?? 0) + 1; }); if (m.rules.mode === 'race') this.add('races'); }
-    this.earn(XP.end * (1 + time / 600) + (won ? XP.win : 0)); const rating = this.ranked ? this.rate(won) : null; this.result = { won, xp: c.xp - this.from, before: this.from, rating };
+    this.earn(XP.end * (1 + time / 600) + (won ? XP.win : 0)); if (won && m.clash?.stage === STAGES - 1) { const { tier } = m.clash, had = bestCup(c); c.cups[tier]!++; this.news.push({ kind: 'cup', tier }); this.opened((f) => f.need.cup !== undefined && f.need.cup > had && f.need.cup <= tier); this.gain(TIERS[tier]!.xp); } const rating = this.ranked ? this.rate(won) : null; this.result = { won, xp: c.xp - this.from, before: this.from, rating };
   }
   /** The rank depends on this match. */
   private get ranked(): boolean { const k = kindOf(this.m.rules); return this.m.siege !== null && (k === 'match' || k === 'pairs'); }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOMB, MONEY } from '../Config/index.ts';
+import { newCup, OWN, rivalOf } from '../Game/cup.ts';
 import { ATTACK, DEFEND, turn } from '../Game/siege.ts';
 import { loneSite, TERMS } from '../Game/terms.ts';
 import { B } from '../Input/buttons.ts';
@@ -9,6 +10,7 @@ import { endOf } from '../UI/matchMath.ts';
 import { apart, askOf, blipsOf, breakOf, callOf, clock, plateOf, pointersOf, Wielded, type Plate } from '../UI/siegeMath.ts';
 import { language, say, setLanguage } from '../UI/text.ts';
 import { weapon } from '../Weapons/defs.ts';
+import { cupMatch } from './cupMatch.ts';
 import { Pilot } from './pilot.ts';
 
 /** Everybody warms up before the match. */
@@ -30,10 +32,13 @@ describe('the plate of a round with the bomb', () => {
     const word = (p: Pilot): unknown[] => { const a = plateOf(p.m, p.s); return [a.word, a.of, a.time, a.calm]; }, p = new Pilot().go(); expect(word(p)).toEqual(['round', 1, clock(BOMB.round), false]); expect(word(new Pilot().planted('B')).slice(0, 2)).toEqual(['bombAt', 'B']); expect(word(early())).toEqual(['warmUp', '', clock(BOMB.alone), true]);
     const q = new Pilot(); expect(word(q)).toEqual(['round', 1, clock(BOMB.ready), true]); q.wait(2); q.m.me.asks = true; q.wait(5); expect(word(q)).toEqual(['timeout', '', clock(q.s.rest!.left), true]); expect(q.s.rest!.left).toBeLessThan(BOMB.rest - 4); q.s.stage = 'half'; q.s.rest = null; expect(word(q)[3]).toBe(true); q.s.stage = 'over'; expect(word(q)[3]).toBe(false);
   });
+  it('wears the signs of both teams of a cup', () => { const c = newCup(1, 6), m = cupMatch(c), r = rivalOf(c)!, of = (): (string | null)[] => plateOf(m, m.siege!).halves.map((h) => h.club); expect(of()).toEqual(m.me.team === DEFEND ? [OWN, r.id] : [r.id, OWN]); const was = of(); for (const f of m.all) turn(f); expect(of()).toEqual([...was].reverse()); const p = new Pilot(); expect(plateOf(p.m, p.s).halves.map((h) => h.club)).toEqual([null, null]); });
   it('warns in the last seconds', () => { const p = new Pilot().go(), short = (left: number): boolean => { p.s.left = left; return plateOf(p.m, p.s).short; }; expect([60, 10.5, 9.9, 1].map(short)).toEqual([false, false, true, true]); p.s.stage = 'ready'; expect(short(3), 'not before a round').toBe(false); });
 });
 
 describe('what is called out', () => {
+  it('first of all who meets whom, if it is about a cup, both on the side where their numbers stand in the plate of the score', () => { const c = newCup(1, 6), m = cupMatch(c), r = rivalOf(c)!, teams = (side: number): unknown => { if (m.me.team !== side) for (const f of m.all) turn(f); return callOf('rivals', m.siege!, m, false).teams; }, plate = (): unknown => plateOf(m, m.siege!).halves.map((h) => h.club);
+    expect(callOf('rivals', m.siege!, m, false)).toMatchObject({ head: 'quarter', line: 'starOf', whose: r.star, team: m.me.team, note: null }); expect(teams(ATTACK)).toEqual([r.id, OWN]); expect(plate()).toEqual([r.id, OWN]); expect(teams(DEFEND)).toEqual([OWN, r.id]); expect(plate()).toEqual([OWN, r.id]); const p = new Pilot(); expect(callOf('ready', p.s, p.m, false).teams).toBeNull(); });
   it('at the beginning the task of the own side, and who has the bomb', () => {
     const p = new Pilot(), { s, m } = p; expect(callOf('ready', s, m, false)).toMatchObject({ head: 'youAttack', line: 'youCarry', team: ATTACK }); s.bomb.by = m.people.find((f) => f.team === ATTACK)!; expect(callOf('ready', s, m, false).line).toBe('plantTask');
     turn(m.me); expect(callOf('ready', s, m, false)).toMatchObject({ head: 'youDefend', line: 'guardTask', team: DEFEND }); expect(callOf('ready', s, m, true).head, 'after the sides have changed').toBe('nowDefend'); turn(m.me); expect(callOf('ready', s, m, true).head).toBe('nowAttack');

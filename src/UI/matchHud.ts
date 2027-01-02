@@ -10,6 +10,7 @@ import { eyePos } from '../Player/moveState.ts';
 import { isWeapon, weapon, type WeaponDef } from '../Weapons/defs.ts';
 import { boardOf, fallOf, reportOf, type FallLine, type Named } from './boardMath.ts';
 import { BoardView } from './boardView.ts';
+import { hopeOf, ROUNDS } from './cupMath.ts';
 import { el, put } from './dom.ts';
 import { told } from './keyNames.ts';
 import { Laurels, type LaurelDeeds } from './laurels.ts';
@@ -88,10 +89,10 @@ export class MatchHud {
   }
   private rounds(m: Match, over: boolean): void {
     const s = m.siege!, won = over ? wonBy(m) : null, b = over ? null : breakOf(s, m); if (b) { this.board.siege(boardOf(m)!, { head: say(b.head), won: false, note: b.sum ? say('startsWith', cash(b.sum)) : say('pistolRound'), foot: [say('breakLeft', b.left), ...(b.waits ? [say('waitReady')] : this.fingers || m.me.ready ? [] : [told('readyHint')])].join('. ') }); return; }
-    this.board.siege(boardOf(m)!, { head: won ? say(won.mine ? 'victory' : 'defeat') : say(playOf(m.rules)), won: !!won?.mine, note: `${say(m.map.meta.name)}, ${s.stage === 'warm' ? say('warmUp') : say('round', s.round)}`, foot: over ? this.onward(m, 'nextMatch') : m.dead > 0 ? say('nextTurn') : '' });
+    this.board.siege(boardOf(m)!, { head: m.clash ? (won ? hopeOf(m.clash, won.mine) : `${say('cup')}: ${say(ROUNDS[m.clash.stage]!).toLowerCase()}`) : won ? say(won.mine ? 'victory' : 'defeat') : say(playOf(m.rules)), won: !!won?.mine, note: `${say(m.map.meta.name)}, ${s.stage === 'warm' ? say('warmUp') : say('round', s.round)}`, foot: over ? this.onward(m, m.clash ? 'cupNext' : 'nextMatch') : m.dead > 0 ? say('nextTurn') : '' });
   }
   /** When the next match begins, and how one gets there sooner. */
-  private onward(m: Match, key: 'nextMatch' | 'nextRound'): string { const a = askOf(m.siege, m); return [say(key, Math.max(1, Math.ceil(m.left))), ...(a?.note ? [say(a.note)] : !a || a.done || this.fingers ? [] : [told('readyHint')])].join('. '); }
+  private onward(m: Match, key: 'nextMatch' | 'nextRound' | 'cupNext'): string { const a = askOf(m.siege, m); return [say(key, Math.max(1, Math.ceil(m.left))), ...(a?.note ? [say(a.note)] : !a || a.done || this.fingers ? [] : [told('readyHint')])].join('. '); }
   private list(m: Match, over: boolean): void {
     const all = rowsOf(m), won = over ? wonBy(m) : null, left = Math.max(1, Math.ceil(over ? m.left : m.dead)), by = this.fall, head = won ? (won.mine ? say(m.me.team ? 'ourWin' : 'youWin') : won.name === null ? say('theirWin') : say('nameWins', won.name)) : m.dead > 0 && by ? say(endOf(by, m.me), by.f ? nameOf(by.f) : '') : '', foot = over ? this.onward(m, 'nextRound') : m.dead > 0 ? `${this.lost ? `${say('oneBack')}. ` : ''}${say('backIn', left)}` : '';
     this.board.plain(all, all.map((l) => l.reduce((n, r) => n + r.kills, 0)), m.me.team ? [m.me.team, 3 - m.me.team] : [0], say(m.rules.mode === 'race' ? 'atGun' : 'kills'), { head, won: !!won?.mine, note: '', foot });

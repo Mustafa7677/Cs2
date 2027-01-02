@@ -35,6 +35,7 @@ import { HOW, type Call, type Command, type GameEvent, type Mark, type Session, 
 import { basket, buy, pocketsOf, refuse, sell, startKit } from './shop.ts';
 import { lookOf, Siege, turn, type SiteId } from './siege.ts';
 import { Signals, type Beacon, type BeaconKind } from './signals.ts';
+import type { Clash, Manner } from './teams.ts';
 import { termsOf, type Named, type Terms } from './terms.ts';
 
 /**
@@ -72,11 +73,11 @@ export class Match implements Session {
   /** Who still has what they had: they have survived the last round. */ private keeps = new Set<Fighter>(); /** The gun and the sidearm that the player likes best. */ private own = ['qasqyr', 'tulki'];
   readonly brains = new Map<Fighter, Brain>(); /** How often bots have come into each quarter of the town. */ readonly outings: number[] = []; readonly rng: Rng; /** What people of a side point at. */ readonly signals = new Signals(this); /** What they ask of its bots. */ readonly orders = new Orders(this);
 
-  /** Bots whose names were told before. */ private cast: Cast | null;
+  /** Bots whose names were told before. */ private cast: Cast | null; /** It is a match of a cup. */ readonly clash: Clash | null; /** Nothing comes after it. */ closed = false;
 
   /** `side`: where the player wants to stand, if there are two sides to choose from. */
   constructor(place: MapData | Arena, loadout: readonly string[], rules: Rules, seed = 1, nav: NavMesh | null = null, name = '', side = 1, cast: Cast | null = null) {
-    this.cast = cast; this.arena = place instanceof Arena ? place : new Arena(place); this.map = this.arena.map; this.world = this.arena.world; this.nav = nav; this.rules = { ...rules }; this.rng = new Rng(seed); this.arena.mend(); this.arena.onGlass = (pane, p, dir) => this.emit({ type: 'glass', pane, p, dir });
+    this.cast = cast; this.clash = cast?.clash ?? null; this.arena = place instanceof Arena ? place : new Arena(place); this.map = this.arena.map; this.world = this.arena.world; this.nav = nav; this.rules = { ...rules }; this.rng = new Rng(seed); this.arena.mend(); this.arena.onGlass = (pane, p, dir) => this.emit({ type: 'glass', pane, p, dir });
     for (const id of loadout) { const { slot } = weapon(id); if (slot === 1 || slot === 2) this.own[slot - 1] = id; } const team = alone(rules.mode) ? 0 : rules.mode === 'together' ? 1 : side; this.me = newFighter({ id: this.newId(), name, team, look: team === 2 ? 'def' : 'att', kind: 'me' }, loadout); this.me.money = this.terms.start; this.arrange(); this.fill(); for (const f of this.all) this.place(f, true); if (!this.warm) this.siege?.begin();
   }
   /** The numbers of this kind of a match with the bomb. */
@@ -97,6 +98,10 @@ export class Match implements Session {
   get sides(): [number, number] { if (this.siege) return [...this.siege.wins]; const n: [number, number] = [0, 0]; for (const f of this.all) if (f.team) n[f.team - 1]! += f.kills; return n; }
   /** Best first. */
   get table(): Fighter[] { return this.all.sort((a, b) => b.kills - a.kills || (this.siege ? b.assists - a.assists : 0) || a.deaths - b.deaths || a.id - b.id); }
+  /** What this side likes, if it is the team that the player meets in a cup. */
+  manner(team: number): Manner | null { return this.clash && team !== this.me.team ? this.clash.manner : null; }
+  /** Strength of a bot, 0..3: the star of a team is a step better than the others. */
+  levelOf(f: Fighter): number { return Math.min(3, this.rules.level + Number(f.name === this.clash?.star)); }
   /** A bot, whoever moves it. */
   bot(f: Fighter): boolean { return f.kind === 'bot'; }
   /** How long words take to the page that plays somebody and back, milliseconds; null when no other page does. */
@@ -218,8 +223,8 @@ export class Match implements Session {
     for (const f of this.all) if (f.kind !== 'far') { if (clean) { f.kills = f.heads = f.deaths = f.assists = f.stars = f.dealt = 0; f.bought = []; f.before = []; } f.dead = 1; } this.emit({ type: 'restart', anew: clean }); for (const f of this.all) if (f.kind !== 'far') { this.place(f, true); if (f === this.me && !this.present) f.dead = Infinity; this.emit(f === this.me ? { type: 'spawn' } : { type: 'revive', who: f }); } this.siege?.begin(); this.emit({ type: 'round', phase: 'play' });
   }
 
-  /** The result has been shown long enough. */
-  protected over(): void { this.restart(); }
+  /** The result has been shown long enough. After a match of a cup the tree of the cup takes over. */
+  protected over(): void { if (this.clash) { this.closed = true; this.left = 0; } else this.restart(); }
 
   tick(c: Command): void {
     this.time += DT; if (this.phase === 'end') { if (this.decides && this.left > SOON && this.left < this.lasts - SEEN && this.takers.every((f) => f.ready)) this.left = SOON; if ((this.left -= DT) <= 0) this.over(); }

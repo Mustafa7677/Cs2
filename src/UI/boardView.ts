@@ -1,6 +1,8 @@
 /** The table with everybody in it: two sides with money and all rounds of the match when it is about the bomb, otherwise a list or two with falls. */
 import type { Cause } from '../Game/siege.ts';
 import { columnsOf, type Board, type Columns, type Entry, type Table } from './boardMath.ts';
+import { crest } from './crests.ts';
+import { teamName } from './cupMath.ts';
 import { el } from './dom.ts';
 import { sideOf } from './lines.ts';
 import type { Row } from './matchMath.ts';
@@ -27,7 +29,7 @@ export class BoardView {
     const on = columnsOf(b); this.fill(f, this.side(b.tables[0], on), strip, this.side(b.tables[1], on));
   }
   private side(t: Table, { ping, money }: Columns): HTMLElement {
-    const titles = (['money', 'kills', 'aids', 'deaths', 'colDealt'] as const).slice(money ? 0 : 1), heads = el('th', 'more', sign('head')); heads.setAttribute('aria-label', say('heads')); return el('table', sideOf(t.team), el('thead', '', el('tr', '', el('th', '', el('b', '', String(t.wins)), say(t.team === 1 ? 'att' : 'def')), ...titles.map((k) => el('th', '', say(k))), heads, el('th', '', sign('star')), ping ? el('th', 'more', say('ping')) : null)), el('tbody', '', ...t.list.map((e) => this.entry(e, { ping, money }))));
+    const titles = (['money', 'kills', 'aids', 'deaths', 'colDealt'] as const).slice(money ? 0 : 1), heads = el('th', 'more', sign('head')); heads.setAttribute('aria-label', say('heads')); return el('table', sideOf(t.team), el('thead', '', el('tr', '', el('th', '', el('b', '', String(t.wins)), ...(t.club ? [crest(t.club), teamName(t.club)] : [say(t.team === 1 ? 'att' : 'def')])), ...titles.map((k) => el('th', '', say(k))), heads, el('th', '', sign('star')), ping ? el('th', 'more', say('ping')) : null)), el('tbody', '', ...t.list.map((e) => this.entry(e, { ping, money }))));
   }
   private entry(e: Entry, { ping, money }: Columns): HTMLElement { return el('tr', `${e.me ? 'me' : ''}${e.up ? '' : ' down'}`, el('td', '', el('span', 'who', ...(e.up ? (e.bomb ? [sign('bomb')] : e.tools ? [sign('pliers')] : []) : [sign('skull')]), e.name || say(e.me ? 'you' : 'friend'), e.gun ? el('i', 'holds more', shape(e.gun)) : null)), money ? cell(e.money === null ? '' : cash(e.money), 'cash') : null, cell(e.kills), cell(e.assists), cell(e.deaths), cell(e.dealt), cell(e.heads === null ? '' : percent(e.heads), 'more'), cell(e.stars || ''), ping ? cell(e.ping ?? '', 'more') : null); }
 

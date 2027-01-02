@@ -7,7 +7,7 @@ import { Rng } from '../Engine/random.ts';
 import { planOf, RIFLE, type Means, type Plan } from '../Game/economy.ts';
 import type { Fighter } from '../Game/fighter.ts';
 import type { Match } from '../Game/match.ts';
-import { basket, pocketsOf, sellable, type Ware } from '../Game/shop.ts';
+import { basket, forSide, pocketsOf, sellable, type Ware } from '../Game/shop.ts';
 import type { Siege } from '../Game/siege.ts';
 import { weapon } from '../Weapons/defs.ts';
 import type { Skill } from './brain.ts';
@@ -24,8 +24,8 @@ const SNIPER = 0.85;
 /** The plan of a side for this round, made with the money that everybody has at its beginning. */
 export function purseOf(m: Match, team: number): Purse {
   const s = m.siege!, key = `${s.match} ${s.round}`; let l = PURSES.get(s); if (!l) PURSES.set(s, (l = [])); const old = l[team]; if (old?.key === key) return old;
-  const mine = m.all.filter((f) => f.team === team && f.dead <= 0), rng = new Rng(m.rng.int(1, 1e9)), plan = planOf({ side: team, means: meansOf(mine), losses: s.losses[team - 1]!, first: s.fresh, last: s.final, daring: rng.next() });
-  const p: Purse = { key, plan, sniper: (plan === 'full' || plan === 'last') && rng.chance(SNIPER) ? marksman(mine, old) : null, given: new Set(), turn: 0 }; l[team] = p; if (m.decides) s.plans[team - 1] = plan; return p;
+  const mine = m.all.filter((f) => f.team === team && f.dead <= 0), rng = new Rng(m.rng.int(1, 1e9)), like = m.manner(team), plan = planOf({ side: team, means: meansOf(mine), losses: s.losses[team - 1]!, first: s.fresh, last: s.final, daring: rng.next() + (like?.daring ?? 0) });
+  const p: Purse = { key, plan, sniper: (plan === 'full' || plan === 'last') && rng.chance(like?.snipers ?? SNIPER) ? marksman(mine, old) : null, given: new Set(), turn: 0 }; l[team] = p; if (m.decides) s.plans[team - 1] = plan; return p;
 }
 const meansOf = (l: readonly Fighter[]): Means[] => l.map((f) => ({ money: f.money, gun: weaponPrice(mainOf(f)) >= WORTH, vest: f.armor >= GOOD }));
 /** Who gets the long rifle: a bot that has one or can pay for it, unless a person has one already. */
@@ -54,9 +54,11 @@ export class Buyer {
   step(skill: Skill, t: number): void {
     const { m, f } = this, s = m.siege; if (!s || s.stage !== 'ready' || f.dead > 0 || !s.sells(f)) return; const key = `${s.match} ${s.round}`; if (key !== this.key) { this.key = key; this.list = null; this.turn = 0; this.next = t + this.rng.range(...FIRST) * this.pace; }
     const { turn, plan: now } = purseOf(m, f.team); if (turn !== this.turn) { this.turn = turn; this.list = null; this.next = t + this.rng.range(...HEED) * this.pace; if (now === 'eco') for (let i = 0; i < 12; i++) { const id = sellable(f).at(-1); if (!id || !m.sell(f, id)) break; } } if (t < this.next) return;
-    if (!this.list) { const p = purseOf(m, f.team), sure = turn > 0 || this.rng.chance(0.55 + 0.45 * skill.wits), plan: Plan = !sure && p.plan === 'eco' ? 'force' : p.plan; if (this.rng.chance(0.3)) this.n = this.rng.int(0, 99); this.list = basket(pocketsOf(f), plan, { sniper: p.sniper === f, n: this.n }); }
+    if (!this.list) { const p = purseOf(m, f.team), sure = turn > 0 || this.rng.chance(0.55 + 0.45 * skill.wits), plan: Plan = !sure && p.plan === 'eco' ? 'force' : p.plan; if (this.rng.chance(0.3)) this.n = this.rng.int(0, 99); this.list = basket(pocketsOf(f), plan, { sniper: p.sniper === f, n: this.n, wish: this.wish }); }
     const id = this.list.shift(); if (id) { m.buy(f, id); this.next = t + this.rng.range(...NEXT) * this.pace; return; } this.next = t + 0.5 * this.pace; if (s.left < LATE * this.pace && s.left > 0.8 * this.pace) this.help();
   }
+  /** A gun that the team likes, if it is one for this side. */
+  private get wish(): Ware | undefined { const like = this.m.manner(this.f.team), l = like?.wishes.filter((id) => forSide(id, this.f.team)) ?? []; return like && l.length && this.rng.chance(like.often) ? (this.rng.pick(l) as Ware) : undefined; }
   /** Buys a gun for somebody who has none and cannot pay for one, people first. */
   private help(): void {
     const { m, f } = this, p = purseOf(m, f.team), id = RIFLE[f.team]!, { price } = weapon(id); if (p.plan === 'eco' || p.plan === 'pistol' || f.money < price + SPARE) return;

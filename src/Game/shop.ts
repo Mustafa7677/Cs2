@@ -34,7 +34,8 @@ export function pocketsOf(f: Fighter): Pockets {
   return { team: f.team, money: f.money, armor: f.armor, helmet: f.helmet, tools: f.tools, spark: f.arms.items.some((x) => x.w.id === 'jasyn' && usable(x)), guns: [gun(1), gun(2)], nades };
 }
 const loaded = (p: Pockets): number => Object.values(p.nades).reduce((a, b) => a + b, 0);
-const forSide = (id: Ware, team: number): boolean => (id === 'tools' ? team === TEAM.DEF : !isWeapon(id) || weapon(id).team === TEAM.NONE || weapon(id).team === team);
+/** Is this made for the side? */
+export const forSide = (id: Ware, team: number): boolean => (id === 'tools' ? team === TEAM.DEF : !isWeapon(id) || weapon(id).team === TEAM.NONE || weapon(id).team === team);
 const made = (id: Shelf['id'], team: number): Ware[] => SHELVES.find((s) => s.id === id)!.wares.filter((x) => forSide(x, team)), own = (id: Shelf['id']): id is Own => (OWN as readonly string[]).includes(id);
 /** Makes a whole loadout of whatever was stored. */
 export function mendLoadout(raw: unknown): Loadout {
@@ -95,7 +96,7 @@ export function again(p: Pockets, last: readonly Ware[], only?: Loadout): Ware[]
   const q = copyOf(p), out: Ware[] = [], there = stock(q.team, only); for (const x of last) { const id = twin(x, q.team); if (!there(id) || refuse(q, id)) continue; if (isWeapon(id) && weapon(id).slot === 1 && q.guns[0]) continue; /* they have found another one */ pocket(q, id); out.push(id); } return out;
 }
 
-export interface Taste { /** Likes the long rifle, if there is money for it. */ sniper?: boolean; /** What a round of saving has to leave. */ keep?: number; /** Any whole number: people do not all begin with the same. */ n?: number; /** Takes only what stands in this stall, and of the cheaper guns the first one there. */ only?: Loadout }
+export interface Taste { /** Likes the long rifle, if there is money for it. */ sniper?: boolean; /** What a round of saving has to leave. */ keep?: number; /** Any whole number: people do not all begin with the same. */ n?: number; /** Takes only what stands in this stall, and of the cheaper guns the first one there. */ only?: Loadout; /** A gun that it would rather have than the usual ones. */ wish?: Ware }
 /** Guns for whoever cannot pay for a rifle; the more often a name stands here, the more often it is seen. */
 const LIGHT: Readonly<Record<number, readonly Ware[]>> = { [TEAM.ATT]: ['ara', 'saryshaian', 'borsyq', 'kirpi', 'ara', 'nar', 'saryshaian', 'ayu'], [TEAM.DEF]: ['qarlygash', 'saryshaian', 'borsyq', 'qaban', 'qarlygash', 'nar', 'saryshaian', 'ayu'] };
 /** The cheap rifle, and the one with a scope. */
@@ -118,7 +119,7 @@ export function basket(p: Pockets, plan: Plan, o: Taste = {}): Ware[] {
   const spare = bare ? MONEY.vest : 0, had = q.guns[0], poor = had !== null && weapon(had).price < GOOD, best = RIFLE[team]!, stall = o.only && waresFor(team, o.only), row = (id: Own): readonly Ware[] => stall!.find((s) => s.id === id)!.wares;
   const rifles = stall ? row('rifles').filter((id) => weapon(id).class === 'rifle').sort((a, b) => Number(b === best) - Number(a === best) || weapon(b).price - weapon(a).price) : [best, PLAIN[team]!], turn = Math.floor(n / 3) % 8, light = stall ? row('mid') : [...LIGHT[team]!.slice(turn), ...LIGHT[team]!.slice(0, turn)];
   const long = !!o.sniper && !(had && weapon(had).class === 'sniper' && !poor) && q.money >= weapon('naizagai').price + spare + (had && !poor ? 2500 : 0) && get('naizagai');
-  if (!long && !had) { const whim = !stall && plan === 'full' ? (q.money > RICH && n % 6 === 1 ? (n % 4 === 1 ? 'bura' : 'dauyl') : n % 5 === 3 && q.money > needOf(team) + 1000 ? SCOPED[team]! : null) : null; if (!whim || !get(whim)) for (const id of [...rifles, ...light, HAND[team]![0]]) if (get(id, spare)) break; } else if (!long && poor && q.money >= needOf(team) + 600) for (const id of rifles) if (weapon(id).price >= GOOD && get(id)) break;
+  if (!long && !had && !(o.wish && get(o.wish, spare))) { const whim = !stall && plan === 'full' ? (q.money > RICH && n % 6 === 1 ? (n % 4 === 1 ? 'bura' : 'dauyl') : n % 5 === 3 && q.money > needOf(team) + 1000 ? SCOPED[team]! : null) : null; if (!whim || !get(whim)) for (const id of [...rifles, ...light, HAND[team]![0]]) if (get(id, spare)) break; } else if (!long && poor && q.money >= needOf(team) + 600) for (const id of rifles) if (weapon(id).price >= GOOD && get(id)) break;
   // ---- then what keeps one alive, and what helps the others
   if (bare || !q.helmet) armor(); if (q.guns[0] || plan === 'full') { if (n % 2 === 0) get('tools', 200); get('smoke'); get('flash'); get('tools'); get(n % 2 ? 'he' : FIRE[team]!); get('flash'); get(n % 2 ? FIRE[team]! : 'he'); } else { get('flash'); get('tools'); }
   if (q.armor < 100) get('vest', 1500); if (q.guns[1] === null || (q.guns[1] === starter && q.money > 4000)) get(HAND[team]![n % 2 ? 0 : 1]!); return out;

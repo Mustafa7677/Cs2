@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ARM_L, ARM_R, BONE } from '../Animation/figure.ts';
+import { DOWN, UP } from '../Animation/lift.ts';
+import type { Xf } from '../Animation/xf.ts';
 import type { Dais, Spot, Stand } from '../Client/podium.ts';
 import { Podium, roomAt, shotOf, spotOf, standsOf, type Ending } from '../Client/podium.ts';
 import { BOMB } from '../Config/index.ts';
@@ -8,6 +10,7 @@ import { newFighter, type Fighter } from '../Game/fighter.ts';
 import { RESULT } from '../Game/match.ts';
 import { loadMap, MAP_IDS } from '../Maps/registry.ts';
 import { daisModel } from '../Models/dais.ts';
+import { HIGH } from '../Models/goblet.ts';
 import { weaponModel } from '../Models/weapons/index.ts';
 import { MATERIAL_NAMES } from '../Materials/library.ts';
 import { MASK } from '../Physics/surfaces.ts';
@@ -72,7 +75,7 @@ const hand = (id: string, skin: string | null = null) => ({ ...carried(weapon(id
 const person = (id: number, team: number, items: string[], o: Partial<Fighter> = {}): Fighter => { const f = newFighter({ id, name: `N${id}`, team, look: team === 1 ? 'att' : 'def', kind: 'bot' }, ['tulki', 'qanjar']); f.arms.items = items.map((i) => hand(i)); f.arms.active = 0; return Object.assign(f, o); };
 /** Ten people of whom the side 2 has won. */
 function ending(left = 24, town = 'sarai'): Ending & { all: Fighter[]; left: number; winner: Fighter | number | null } { const all = [...[1, 2, 3, 4, 5].map((i) => person(i, 1, ['qasqyr', 'tulki', 'qanjar'])), ...[6, 7, 8, 9, 10].map((i) => person(i, 2, ['sunqar', 'tulki', 'qanjar'], { kills: i, dealt: i * 100 }))]; return { all, table: all, winner: 2, me: all[0]!, left, map: { meta: { id: town } } }; }
-class Steps implements Dais { shown: readonly Stand[] | null = null; show(_: Spot, l: readonly Stand[]): void { this.shown = l; } hide(): void { this.shown = null; } }
+class Steps implements Dais { shown: readonly Stand[] | null = null; /** Which goblet is there, and where its foot has been. */ cup: number | null = null; way: Xf[] = []; show(_: Spot, l: readonly Stand[], _side: number, _ranked: boolean, cup: number | null): void { this.shown = l; this.cup = cup; } hold(at: Xf): void { this.way.push(at.clone()); } hide(): void { this.shown = this.cup = null; } }
 const cam = (): typeof CAM => ({ ...CAM });
 const run = (p: Podium, sec: number, c = cam(), aspect = 1.78): typeof CAM => { for (let t = 0; t < sec; t += 1 / 60) { p.frame(1 / 60); if (p.shown) p.draw(c, 1 / 60, aspect); } return c; };
 
@@ -114,4 +117,28 @@ describe('the film of the best moment', () => {
   it('ends when nobody looks at it any more', () => { const { p } = made(); p.begin(ending(36), 1.78); p.drop(); expect(p.state).toBe('moment'); run(p, 3.3); expect(p.state).toBe('film'); p.drop(); expect([p.state, p.film]).toEqual(['row', null]); p.drop(); expect(p.state).toBe('row'); p.clear(); expect(p.film).toBeNull(); });
   it('fits into the time for which the end of a match is shown, in every kind of match', () => { for (const all of [BOMB.result, RESULT]) expect(all).toBeGreaterThan(3.1 + MOST + 9 + 6); });
   it('lets the picture grow dark only where another one follows', () => { const a = new Podium(new Paper(), new Steps()); a.begin(ending(36, 'own-1'), 1.78); expect(a.darkens).toBe(false); a.due = () => true; expect(a.darkens).toBe(true); const b = new Podium(new Paper(), new Steps()); b.begin(ending(), 1.78); expect(b.darkens).toBe(true); });
+});
+describe('the end of a cup', () => {
+  const CLASH = { tier: 1, stage: 2, rival: 'eagles', star: 'X', manner: {} } as unknown as NonNullable<Ending['clash']>, final = (o: Partial<Ending> = {}): Ending & { all: Fighter[] } => ({ ...ending(36), winner: 1, clash: CLASH, ...o }) as Ending & { all: Fighter[] };
+  it('gives the goblet to the captain, who stands in the middle with empty hands, whoever was the best', () => {
+    const q = new Paper(), d = new Steps(), p = new Podium(q, d), m = final(); m.all[3]!.kills = 30; m.all[3]!.dealt = 3000; p.begin(m, 1.78); run(p, 3.2); expect(p.cup).toBe(1); expect(d.cup, 'of silver').toBe(1); expect(p.people.map((w) => w.f.id).slice(0, 2)).toEqual([1, 4]); expect(p.people.map((w) => w.honour).slice(0, 2)).toEqual(['captain', 'best']);
+    const held = [...q.drawn.values()]; expect(held).toHaveLength(5); expect(held[0]!.id).toBe(''); expect(held.slice(1).map((h) => h.id)).toEqual(Array(4).fill('qasqyr')); expect(d.way.length).toBeGreaterThan(3);
+  });
+  it('lets them lift it over the head while everybody looks, and hold it before the breast behind the table', () => {
+    const q = new Paper(), d = new Steps(), p = new Podium(q, d); p.begin(final(), 1.78); const high: [number, number][] = []; let t = 0; for (let i = 0; i < 60 * 14; i++) { p.frame(1 / 60); if (!p.shown) continue; p.draw(cam(), 1 / 60, 1.78); t = p.since; high.push([t, d.way.at(-1)!.z - p.stands[0]!.z]); }
+    for (const [s, z] of high) if (s > UP && s < DOWN) expect(z, `${s} s`).toBeGreaterThan(74.5); expect(high[0]![1]).toBeLessThan(45); expect(high.at(-1)![1]).toBeLessThan(45); expect(p.state).toBe('after');
+    const g = d.way.at(-1)!, s = p.stands[0]!; expect(Math.hypot(g.x - s.x, g.y - s.y), 'in the hands of the one in the middle').toBeLessThan(18);
+  });
+  it('has the whole goblet in the picture from its foot to its wheel as long as it is over the head, in every window and below the strip that says who has won', () => {
+    for (const [aspect] of SHAPES) { const roof = aspect > 2 ? 0.69 : 0.8, d = new Steps(), p = new Podium(new Paper(), d), c = cam(); p.begin(final(), aspect); let most = 0; for (let i = 0; i < 60 * 10; i++) { p.frame(1 / 60); if (!p.shown) continue; p.draw(c, 1 / 60, aspect); if (p.since > DOWN) break; const g = d.way.at(-1)!; for (const [y, z] of [[0, HIGH], [12, 12], [-12, 12], [0, 0]] as const) { const o = g.point(0, y, z), [sx, sy] = seenAt(c, aspect, v3(o[0], o[1], o[2])); expect(Math.abs(sx), `${aspect} at ${p.since} s: side`).toBeLessThan(0.97); expect(sy, `${aspect} at ${p.since} s: above`).toBeLessThan(roof); expect(sy, `${aspect}: below`).toBeGreaterThan(-0.9); } const o = g.point(0, 0, 0), a = seenAt(c, aspect, v3(o[0], o[1], o[2])), w = g.point(0, 0, HIGH), b = seenAt(c, aspect, v3(w[0], w[1], w[2])); most = Math.max(most, b[1] - a[1]); } expect(most, `${aspect}: and large enough to be admired`).toBeGreaterThan(aspect > 1 ? 0.4 : 0.22); }
+  });
+  it('keeps the feet of all of them above their plates meanwhile', () => { for (const [aspect] of SHAPES) { const d = new Steps(), p = new Podium(new Paper(), d), c = cam(); p.begin(final(), aspect); for (let i = 0; i < 60 * 12; i++) { p.frame(1 / 60); if (!p.shown) continue; p.draw(c, 1 / 60, aspect); if (p.since < 4 || p.state !== 'row') continue; for (const s of p.stands) expect(seenAt(c, aspect, v3(s.x, s.y, s.z))[1], `${aspect} at ${p.since} s`).toBeGreaterThan(-0.68); } } });
+  it('throws a handful when the winners come, and a second one when the goblet is up, in no other picture and in no other match', () => {
+    const bursts = (m: Ending): number[] => { const p = new Podium(new Paper(), new Steps()), l: number[] = []; p.begin(m, 1.78); for (let i = 0; i < 60 * 14; i++) { p.frame(1 / 60); if (!p.shown) continue; p.draw(cam(), 1 / 60, 1.78); if (p.burst) l.push(p.since); } return l; };
+    const cup = bursts(final()); expect(cup).toHaveLength(2); expect(cup[0]).toBeLessThan(0.1); expect(cup[1]).toBeGreaterThan(UP - 0.3); expect(cup[1]).toBeLessThan(UP + 0.3); expect(bursts(ending(36))).toHaveLength(1);
+  });
+  it('is like the end of every other match where the cup is not given away yet, or to somebody else, or where nobody plays for one', () => {
+    for (const [why, m] of [['semi-final', final({ clash: { ...CLASH, stage: 1 } })], ['lost', final({ winner: 2 })], ['no cup', final({ clash: null })]] as const) { const q = new Paper(), d = new Steps(), p = new Podium(q, d); p.begin(m, 1.78); run(p, 4); expect(p.cup, why).toBeNull(); expect(d.cup, why).toBeNull(); expect(d.way, why).toHaveLength(0); expect([...q.drawn.values()].every((h) => h.id !== ''), why).toBe(true); expect(p.people.map((w) => w.honour), why).not.toContain('captain'); expect(p.people[0]!.honour, why).toBe('best'); }
+  });
+  it('leaves nothing of it for the next match', () => { const d = new Steps(), p = new Podium(new Paper(), d); p.begin(final(), 1.78); run(p, 4); p.clear(); expect(p.cup).toBeNull(); expect(d.cup).toBeNull(); d.way = []; p.begin(ending(36), 1.78); run(p, 4); expect(d.way).toHaveLength(0); });
 });

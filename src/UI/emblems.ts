@@ -6,20 +6,20 @@ import { MEDALS } from '../Game/career.ts';
 import { inner, type SignName } from './signs.ts';
 
 /** From the light to the shade; the last one is what lies behind. */
-type Shades = readonly [string, string, string, string];
+export type Shades = readonly [string, string, string, string];
 const BRONZE: Shades = ['#eab98d', '#c5834f', '#84502f', '#3d2317'], SILVER: Shades = ['#f4f7fa', '#b9c4cf', '#75828e', '#333c46'], GOLD: Shades = ['#ffe9a8', '#f2bd40', '#aa7217', '#523508'], SKY: Shades = ['#b4f4ec', '#35bdb9', '#16737b', '#0a353d'], STONE: Shades = ['#6b7683', '#4a5460', '#363f49', '#1d232a'];
 /** The metal of a medal by its grade; the first one is not earned yet. */
 const GRADED = [STONE, BRONZE, SILVER, GOLD] as const;
 export const METALS = { stone: STONE, bronze: BRONZE, silver: SILVER, gold: GOLD, sky: SKY } as const;
 export type Metal = keyof typeof METALS;
 
-const n = (v: number): string => String(Math.round(v * 100) / 100), path = (fill: string, d: string, more = ''): string => `<path fill="${fill}" d="${d}"${more}/>`, line = (colour: string, w: number, d: string): string => `<path fill="none" stroke="${colour}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" d="${d}"/>`;
+export const n = (v: number): string => String(Math.round(v * 100) / 100), path = (fill: string, d: string, more = ''): string => `<path fill="${fill}" d="${d}"${more}/>`, line = (colour: string, w: number, d: string): string => `<path fill="none" stroke="${colour}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" d="${d}"/>`;
 const MIRROR = ' transform="matrix(-1 0 0 1 64 0)"';
 /** The right half of a form, in the shade, and its mirror image in the light. */
-const halves = (d: string, light: string, shade: string): string => path(shade, d) + path(light, d, MIRROR);
+export const halves = (d: string, light: string, shade: string): string => path(shade, d) + path(light, d, MIRROR);
 const turned = (deg: number, inside: string, x = 32, y = 34): string => `<g transform="rotate(${deg} ${x} ${y})">${inside}</g>`, flipped = (inside: string): string => `<g${MIRROR}>${inside}</g>`;
-const disc = (x: number, y: number, r: number, light: string, shade: string): string => path(light, `M${n(x)} ${n(y - r)}a${n(r)} ${n(r)} 0 000 ${n(r * 2)}z`) + path(shade, `M${n(x)} ${n(y - r)}a${n(r)} ${n(r)} 0 010 ${n(r * 2)}z`);
-const around = (count: number, f: (a: number, i: number) => string): string => Array.from({ length: count }, (_, i) => f((i / count) * Math.PI * 2 - Math.PI / 2, i)).join('');
+export const disc = (x: number, y: number, r: number, light: string, shade: string): string => path(light, `M${n(x)} ${n(y - r)}a${n(r)} ${n(r)} 0 000 ${n(r * 2)}z`) + path(shade, `M${n(x)} ${n(y - r)}a${n(r)} ${n(r)} 0 010 ${n(r * 2)}z`);
+export const around = (count: number, f: (a: number, i: number) => string): string => Array.from({ length: count }, (_, i) => f((i / count) * Math.PI * 2 - Math.PI / 2, i)).join('');
 
 /** A round shield with its boss; `studs` of them in the rim. */
 function shield([l, m, d, k]: Shades, y: number, r: number, studs: number): string {
@@ -73,7 +73,7 @@ export function medalMark(id: string, grade: number): string {
 }
 export const MEDAL_PICTURES: readonly string[] = MEDALS.map((x) => x.id);
 
-const svg = (inside: string, kind: string): SVGSVGElement => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '-2 -4 68 70'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', kind); s.innerHTML = inside; return s; };
+export const svg = (inside: string, kind: string): SVGSVGElement => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '-2 -4 68 70'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', kind); s.innerHTML = inside; return s; };
 export const rankSign = (index: number | null): SVGSVGElement => svg(rankMark(index), 'emblem');
 export const sunSign = (name: SignName, metal: Metal): SVGSVGElement => svg(sunMark(METALS[metal], name, METALS[metal][0], 31), 'emblem');
 export const medalSign = (id: string, grade: number): SVGSVGElement => svg(medalMark(id, grade), `emblem medal${grade ? '' : ' none'}`);

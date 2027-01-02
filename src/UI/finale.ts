@@ -5,7 +5,8 @@ import { clamp, v3 } from '../Physics/vec.ts';
 import type { Film } from '../Replay/film.ts';
 import { calm, el, press } from './dom.ts';
 import { Feats } from './feats.ts';
-import { creditsOf, headOfEnd, platesOf, praiseOf } from './finaleMath.ts';
+import { crest } from './crests.ts';
+import { creditsOf, headOfEnd, platesOf, praiseOf, type Head } from './finaleMath.ts';
 import { glass } from './glass.ts';
 import { told } from './keyNames.ts';
 import { nameOf, sideOf } from './lines.ts';
@@ -32,8 +33,8 @@ export class Finale {
   }
   /** The last moment: the word and the score. */
   private open(m: Match): void {
-    const h = headOfEnd(m), n = (x: { n: number; side: number }): HTMLElement => el('b', sideOf(x.side), String(x.n)); this.root.className = `finale ${h.won ? 'won' : 'lost'}`; this.list.replaceChildren(); this.credits.replaceChildren(); this.plates = []; this.pass.textContent = '';
-    this.cloth.className = 'cloth'; this.cloth.replaceChildren(el('h2', '', h.word), h.score.length ? el('p', 'final', n(h.score[0]!), el('i', '', ':'), n(h.score[1]!)) : el('p', 'final', h.below)); if (!calm()) this.cloth.classList.add('unrolls');
+    const h = headOfEnd(m), n = (x: Head['score'][number]): HTMLElement => el('b', sideOf(x.side), String(x.n)), [a, b] = h.score, club = (x: Head['score'][number]): SVGSVGElement | null => (x.club ? crest(x.club) : null); this.root.className = `finale ${h.won ? 'won' : 'lost'}`; this.list.replaceChildren(); this.credits.replaceChildren(); this.plates = []; this.pass.textContent = '';
+    this.cloth.className = 'cloth'; this.cloth.replaceChildren(el('h2', '', h.word), a && b ? el('p', 'final', club(a), n(a), el('i', '', ':'), n(b), club(b)) : el('p', 'final', h.below)); if (!calm()) this.cloth.classList.add('unrolls');
   }
   /** The best moment: whose it is, and a line for everybody who falls in it. */
   private praise(f: Film, m: Match): void {
@@ -46,6 +47,6 @@ export class Finale {
   /** The winners: whose victory it is, and who they are. */
   private name(m: Match): void {
     const h = headOfEnd(m), { people } = this.c.podium; this.credits.replaceChildren(); this.feats.root.hidden = true; this.root.classList.remove('film'); this.root.classList.add('parade'); this.cloth.className = `cloth small ${sideOf(h.side)}`; this.cloth.replaceChildren(el('h2', '', h.line), ...(h.score.length ? [el('p', 'final', ...[...h.score].sort((a, b) => Number(b.side === h.side) - Number(a.side === h.side)).flatMap((x, i) => [i ? el('i', '', ':') : null, el('b', sideOf(x.side), String(x.n))]))] : [])); this.pass.textContent = this.fingers ? say('touchPass') : told('keyPass');
-    this.plates = people.map((w, i) => { const { title, number } = praiseOf(w), e = el('li', `${i ? '' : 'best '}${w.honour ?? ''}${w.f === m.me ? ' me' : ''}`, el('b', '', ...(i ? [] : [sign('star')]), el('span', '', nameOf(w.f))), title ? el('span', '', title) : null, number ? el('small', '', number) : null); e.hidden = true; return { e, from: i ? OTHERS + i * EACH : FIRST }; }); this.list.replaceChildren(...this.plates.map((x) => x.e));
+    this.plates = people.map((w, i) => { const { title, number } = praiseOf(w), e = el('li', `${i ? '' : 'best '}${w.honour ?? ''}${w.f === m.me ? ' me' : ''}`, el('b', '', ...(w.honour === 'captain' ? [sign('cup')] : !i || w.honour === 'best' ? [sign('star')] : []), el('span', '', nameOf(w.f))), title ? el('span', '', title) : null, number ? el('small', '', number) : null); e.hidden = true; return { e, from: i ? OTHERS + i * EACH : FIRST }; }); this.list.replaceChildren(...this.plates.map((x) => x.e));
   }
 }

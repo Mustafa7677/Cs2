@@ -1,4 +1,5 @@
 /** What the pages say about a career: the rank and the way to the next one, tasks, numbers, and what opens a finish. Only words, no picture. */
+import { GRAILS } from './cupMath.ts';
 import { FINISHES, GRADES, levelOf, MEDALS, PLACING, rankOf, RANKS, TASKS, type Career, type Need, type News, type Result } from '../Game/career.ts';
 import type { Text3 } from '../Maps/types.ts';
 import { weapon } from '../Weapons/defs.ts';
@@ -28,14 +29,16 @@ export function gainOf(r: Result, c: Career): { level: string; from: number; to:
   const was = levelOf(r.before), now = levelOf(r.before + r.xp), l = ladderOf(c); return { level: say('levelNo', now.level), from: was.level === now.level ? was.into / was.of : 0, to: now.into / now.of, xp: say('xpMore', r.xp), rank: r.rating === null ? null : { index: l.index, name: l.name, change: l.index === null ? `${c.placed} / ${PLACING}` : `${r.rating > 0 ? '+' : '−'}${Math.abs(r.rating)}`, up: r.rating > 0 } };
 }
 
+/** How many cups of each metal somebody has won. */
+export const cupsWon = (c: Career): { tier: number; n: number; line: string }[] => c.cups.map((n, tier) => ({ tier, n, line: `${say(GRAILS[tier]!)}: ${number(n, 0)}` }));
 /** What has to be done for a finish. */
-export const needOf = (n: Need): string => (n.level ? say('needLevel', n.level) : n.rank !== undefined ? say('needRank', say(RANKS[n.rank]!.name)) : n.tasks ? say('needTasks', n.tasks) : say('needGun', n.gun!));
+export const needOf = (n: Need): string => (n.level ? say('needLevel', n.level) : n.rank !== undefined ? say('needRank', say(RANKS[n.rank]!.name)) : n.tasks ? say('needTasks', n.tasks) : n.cup !== undefined ? say(n.cup > 1 ? 'needGold' : 'needSilver') : say('needGun', n.gun!));
 export const finishName = (id: string): string => say(FINISHES.find((f) => f.id === id)!.name);
 const GRADE_WORDS: readonly TextKey[] = ['gradeBronze', 'gradeSilver', 'gradeGold'];
 export const medalName = (id: string, grade: number): string => { const name = say(MEDALS.find((m) => m.id === id)!.name); return grade ? `${name}, ${say(GRADE_WORDS[Math.min(GRADES, grade) - 1]!)}` : name; };
 
 /** How something new is announced, and which picture belongs to it. */
-export interface Told { head: string; line: string; picture: { rank: number } | { medal: string; grade: number } | { finish: string } | { sign: SignName; metal: Metal } }
+export interface Told { head: string; line: string; picture: { rank: number } | { medal: string; grade: number } | { finish: string } | { cup: number } | { sign: SignName; metal: Metal } }
 export function toldOf(n: News): Told {
   switch (n.kind) {
     case 'level': return { head: say('newLevel'), line: say('levelNo', n.n), picture: { sign: 'level', metal: 'gold' } };
@@ -43,6 +46,7 @@ export function toldOf(n: News): Told {
     case 'day': return { head: say('dayDone'), line: say('tomorrow'), picture: { sign: 'sun', metal: 'gold' } };
     case 'medal': return { head: say('newMedal'), line: medalName(n.id, n.grade), picture: { medal: n.id, grade: n.grade } };
     case 'finish': return { head: say('newFinish'), line: n.gun ? `${finishName(n.id)}: ${weapon(n.gun).name}` : finishName(n.id), picture: { finish: n.id } };
+    case 'cup': return { head: say('cupWon'), line: say(GRAILS[n.tier]!), picture: { cup: n.tier } };
     default: return { head: say(n.up ? 'rankUp' : 'rankDown'), line: say(RANKS[n.index]!.name), picture: { rank: n.index } };
   }
 }

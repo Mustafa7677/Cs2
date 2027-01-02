@@ -4,8 +4,8 @@ import type { Text3 } from '../Maps/types.ts';
 import type { Wears } from '../Weapons/arms.ts';
 import { isGun, isWeapon, weapon, WEAPONS } from '../Weapons/defs.ts';
 
-/** What opens a finish: a level, a rank, tasks that were done, or falls by the weapon that shall wear it. */
-export interface Need { level?: number; rank?: number; tasks?: number; gun?: number }
+/** What opens a finish: a level, a rank, tasks that were done, falls by the weapon that shall wear it, or a cup of this tier or a higher one. */
+export interface Need { level?: number; rank?: number; tasks?: number; gun?: number; cup?: number }
 /** Pages tell each other the place in this list, so new ones only come at its end. */
 export const FINISHES = data.finishes as readonly { id: string; need: Need; name: Text3 }[];
 /** Only guns and the dagger can wear a finish. */

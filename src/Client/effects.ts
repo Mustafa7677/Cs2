@@ -3,7 +3,7 @@ import { Rng } from '../Engine/random.ts';
 import { Cases, type CaseKind } from '../Effects/cases.ts';
 import { MARK, Marks } from '../Effects/marks.ts';
 import { KIND, Particles } from '../Effects/particles.ts';
-import { bolt, breakPane, embers, erupt, explode, glare, helmet, hitDust, Loose, markOf, muzzleFire, shashu, smash, splash, trickle, wick } from '../Effects/recipes.ts';
+import { bolt, breakPane, embers, erupt, explode, glare, handfuls, helmet, hitDust, Loose, markOf, muzzleFire, shashu, smash, splash, trickle, wick } from '../Effects/recipes.ts';
 import { Ripples } from '../Effects/ripples.ts';
 import { glowOf } from '../Effects/tongues.ts';
 import type { Blaze } from '../Game/flames.ts';
@@ -41,6 +41,8 @@ const FAINT = 1400, MOST_LIGHTS = 4;
 const DROPS = 110, RING = 1.1;
 /** Bits that are in the air over winners at once, and how many follow in a second. */
 const SHASHU = [170, 34] as const;
+/** And pieces that are thrown up from both ends of the row when a goblet is lifted. */
+const HANDFULS = 190;
 /** Embers and smoke that a fire sends up in a second while all of it burns; sparks of a rag; how large the ground is scorched under one flame, HU, and under every which. */
 const EMBERS = 26, WICK = 34, SCORCH = 34, SPARSE = 3;
 /** The water of a fountain: drops and seconds that are still due. */
@@ -53,8 +55,8 @@ export class Effects {
     this.view = new EffectsView(g, layer, this.parts, this.marks, this.cases); this.runs = game.map.springs.map((s) => ({ s, drops: 0, ring: 0 })); this.glass = new GlassView(g, game.map, this.ripples.data); this.signs = new SignView(g, game.map); const s = g.shared.uSunDir!.value as V3, e = game.map.meta.env; this.sun = v3(s.x, s.y, s.z); this.sunLight = [e.sunColor[0] * e.sunPower, e.sunColor[1] * e.sunPower, e.sunColor[2] * e.sunPower];
   }
   private get game(): Session { return this.stage.game; }
-  /** Over the winners of a match; call for every picture in which they are alone in it, `first` for the first one. */
-  shower([x, y, z, way]: Spot, wide: number, dt: number, first: boolean): void { const p = v3(x, y, z); if (first) { this.thrown = 0; shashu(p, way, wide, 10, SHASHU[0] * this.much, this.light(v3(x, y, z + 60)), this.r, this.parts.add); return; } this.thrown += SHASHU[1] * this.much * dt; const n = Math.floor(this.thrown); if (n > 0) { this.thrown -= n; shashu(p, way, wide, 125, n, this.light(v3(x, y, z + 60)), this.r, this.parts.add); } }
+  /** Over the winners of a match; call for every picture in which they are alone in it. `burst`: 1 in the first one, 2 when a goblet is up, else 0. */
+  shower([x, y, z, way]: Spot, wide: number, dt: number, burst: number): void { const p = v3(x, y, z); if (burst === 2) handfuls(p, way, wide, HANDFULS * this.much, this.light(v3(x, y, z + 60)), this.r, this.parts.add); if (burst === 1) { this.thrown = 0; shashu(p, way, wide, 10, SHASHU[0] * this.much, this.light(v3(x, y, z + 60)), this.r, this.parts.add); return; } this.thrown += SHASHU[1] * this.much * dt; const n = Math.floor(this.thrown); if (n > 0) { this.thrown -= n; shashu(p, way, wide, 125, n, this.light(v3(x, y, z + 60)), this.r, this.parts.add); } }
   private thrown = 0;
   /** How much of something is worth showing at a distance from the eyes. */
   private share(p: V3): number { const d = this.off(p); return d < FAINT / 2 ? 1 : d < FAINT ? 0.5 : 0.2; }
