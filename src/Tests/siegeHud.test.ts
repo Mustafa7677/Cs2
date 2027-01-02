@@ -6,7 +6,7 @@ import { B } from '../Input/buttons.ts';
 import { v3 } from '../Physics/vec.ts';
 import { atRim } from '../UI/hudMath.ts';
 import { endOf } from '../UI/matchMath.ts';
-import { apart, askOf, blipsOf, breakOf, callOf, clock, plateOf, pointersOf, type Plate } from '../UI/siegeMath.ts';
+import { apart, askOf, blipsOf, breakOf, callOf, clock, plateOf, pointersOf, Wielded, type Plate } from '../UI/siegeMath.ts';
 import { language, say, setLanguage } from '../UI/text.ts';
 import { weapon } from '../Weapons/defs.ts';
 import { Pilot } from './pilot.ts';
@@ -67,7 +67,11 @@ describe('what is called out', () => {
     const p = new Pilot().go(), { s, m } = p, says = (winner: number, cause: typeof s.cause): (string | number)[] => { s.winner = winner; s.cause = cause; const c = callOf('over', s, m, false); return [c.head, c.line, c.team]; };
     expect(says(ATTACK, 'fallen')).toEqual(['attWin', 'defFell', ATTACK]); expect(says(DEFEND, 'fallen')).toEqual(['defWin', 'attFell', DEFEND]); expect(says(DEFEND, 'time')).toEqual(['defWin', 'timeUp', DEFEND]); expect(says(ATTACK, 'blown')).toEqual(['attWin', 'hasBlown', ATTACK]); expect(says(DEFEND, 'defused')).toEqual(['defWin', 'hasDefused', DEFEND]);
   });
-  it('who was the best of the round, and what for', () => { const p = new Pilot().go(), { s, m } = p, f = m.people[0]!; s.best = { who: f.id, feat: 'falls', n: 3 }; expect(callOf('over', s, m, false).best).toEqual({ name: f.name, me: false, feat: 'bestFalls', n: 3 }); s.best = { who: m.me.id, feat: 'planted', n: 0 }; expect(callOf('over', s, m, false).best).toMatchObject({ me: true, feat: 'bestPlanted' }); s.best = null; expect(callOf('over', s, m, false).best).toBeNull(); s.best = { who: 5, feat: 'falls', n: 1 }; expect(callOf('over', s, m, false).best, 'somebody who has left').toBeNull(); });
+  it('with which weapon somebody has brought down the most in the round', () => {
+    const p = new Pilot({ bots: 9 }).go(), { m } = p, [a, mate] = p.side(ATTACK), foe = p.side(DEFEND), w = new Wielded(), falls = (by: typeof a, who: typeof a, id: string): void => w.on({ type: 'kill', who: who!, by: by!, w: weapon(id), head: false, dir: v3(), aid: null, how: 0 }); expect(w.of(a!.id)).toBeNull();
+    falls(a, foe[0], 'tulki'); expect(w.of(a!.id)).toBe('tulki'); falls(a, foe[1], 'qasqyr'); expect(w.of(a!.id), 'of two that are equal the later one').toBe('qasqyr'); falls(a, foe[2], 'tulki'); expect(w.of(a!.id)).toBe('tulki'); falls(a, mate, 'qasqyr'); falls(a, mate, 'qasqyr'); expect(w.of(a!.id), 'not that of somebody of the own side').toBe('tulki'); expect(w.of(m.people.at(-1)!.id)).toBeNull(); w.clear(); expect(w.of(a!.id)).toBeNull();
+  });
+  it('who was the best of the round, and what for', () => { const p = new Pilot().go(), { s, m } = p, f = m.people[0]!; s.best = { who: f.id, feat: 'falls', n: 3 }; expect(callOf('over', s, m, false).best).toEqual({ who: f.id, name: f.name, me: false, feat: 'falls', line: 'bestFalls', n: 3 }); s.best = { who: m.me.id, feat: 'planted', n: 0 }; expect(callOf('over', s, m, false).best).toMatchObject({ me: true, feat: 'planted', line: 'bestPlanted' }); s.best = null; expect(callOf('over', s, m, false).best).toBeNull(); s.best = { who: 5, feat: 'falls', n: 1 }; expect(callOf('over', s, m, false).best, 'somebody who has left').toBeNull(); });
 });
 
 describe('what the player is asked', () => {
@@ -79,6 +83,9 @@ describe('what the player is asked', () => {
     const p = early(), { m, s } = p; s.left = BOMB.prompt; expect(askOf(s, m)).toBeNull(); s.left = BOMB.prompt + 0.1; expect(askOf(s, m)).not.toBeNull(); const q = new Pilot({ bots: 9 }).go(), mate = q.side(ATTACK).find((f) => f !== q.m.me)!; mate.kind = 'far'; mate.asks = true; expect(askOf(q.s, q.m)).not.toBeNull(); q.m.me.works = true; expect(askOf(q.s, q.m)).toBeNull();
   });
   it('in the break too, beside the table that is open then', () => { const p = new Pilot().go(); p.s.stage = 'half'; expect(askOf(p.s, p.m)).toMatchObject({ what: 'ready', done: false, aside: true }); });
+  it('at the end of a match, beside the table, whatever was played: whether the next one may begin', () => {
+    const p = new Pilot({ mode: 'free', bots: 3 }), { m } = p, asks = { what: 'ready', note: null, who: '', done: false, aside: true }; expect(askOf(null, m)).toBeNull(); m.finish(m.me); expect(askOf(null, m)).toEqual(asks); m.people[0]!.kind = 'far'; m.me.ready = true; expect(askOf(null, m)).toEqual({ ...asks, note: 'waitReady', done: true }); m.left = 0.5; expect(askOf(null, m), 'it begins in a moment').toBeNull(); const q = new Pilot().go(); q.m.finish(ATTACK); expect(askOf(q.s, q.m)).toEqual(asks);
+  });
   it('whether they agree when somebody of their side wants a timeout', () => {
     const p = new Pilot({ bots: 9 }).go(), { m, s } = p, mate = p.side(ATTACK).find((f) => f !== m.me)!, foe = p.side(DEFEND)[0]!; mate.asks = foe.asks = true; expect(askOf(s, m), 'bots do not ask').toBeNull(); mate.kind = foe.kind = 'far'; expect(askOf(s, m)).toEqual({ what: 'rest', note: 'wantsRest', who: mate.name, done: false, aside: false });
     s.rests = [0, 3]; expect(askOf(s, m), 'they have none left').toBeNull(); s.rests = [1, 0]; m.me.asks = true; expect(askOf(s, m), 'they have agreed').toBeNull(); m.me.asks = false; mate.asks = false; expect(askOf(s, m), 'what the others want is not their business').toBeNull(); mate.asks = true; m.me.dead = Infinity; expect(askOf(s, m), 'whoever is out may agree as well').not.toBeNull(); m.phase = 'end'; expect(askOf(s, m)).toBeNull();
@@ -112,7 +119,7 @@ describe('what the picture and the small map point out', () => {
 describe('words', () => {
   it('whoever falls through the bomb is told so', () => { const p = new Pilot(); expect(endOf({ f: null, w: weapon('resonator') }, p.m.me)).toBe('bombedYou'); expect(endOf({ f: null, w: null }, p.m.me)).toBe('fellFar'); });
   it('the player is spoken to, others are called by their name', () => {
-    const was = language(); setLanguage('kk'); expect(say('youPlanted', 'Алия')).toBe('Сіз бомбаны қойдыңыз'); expect(say('hePlanted', 'Алия')).toBe('Алия бомбаны қойды'); expect(say('bestDefused', 'Алия')).toContain('Алия');
+    const was = language(); setLanguage('kk'); expect(say('youPlanted', 'Алия')).toBe('Сіз бомбаны қойдыңыз'); expect(say('hePlanted', 'Алия')).toBe('Алия бомбаны қойды'); expect(say('bestFalls', 3)).toContain('3'); expect(say('bestOne').length).toBeGreaterThan(5);
     for (const l of ['ru', 'en'] as const) { setLanguage(l); expect(say('youPlanted', 'Алия')).not.toContain('Алия'); } setLanguage(was);
   });
   it('all that is called out exists in three languages', () => {

@@ -9,11 +9,12 @@ import { ATTACK, DEFEND, type Siege } from '../Game/siege.ts';
 import { v3 } from '../Physics/vec.ts';
 import { sumOf, tollOf, whomOf } from './boardMath.ts';
 import { el, put } from './dom.ts';
+import { featPicture } from './feats.ts';
 import { keyOf } from './keyNames.ts';
 import { nameOf, sideOf } from './lines.ts';
 import { onScreen } from './matchMath.ts';
 import type { Mark } from './radar.ts';
-import { apart, askOf, blipsOf, callOf, metres, plateOf, pointersOf, SHOW, type Half, type News, type Plate, type Pointer } from './siegeMath.ts';
+import { apart, askOf, blipsOf, callOf, metres, plateOf, pointersOf, SHOW, Wielded, type Half, type News, type Plate, type Pointer } from './siegeMath.ts';
 import { shape, sign } from './signs.ts';
 import { cash } from './stall.ts';
 import { Fitted, glass } from './glass.ts';
@@ -37,7 +38,7 @@ const halfOf = (team: number): Side => { const tags = el('ol', 'faces'), wins = 
 export class SiegeHud {
   /** Takes the place of the score. */ readonly plate = el('div', 'score siege'); private c: Client; private root: HTMLElement; private t = 0; private m: Match | null = null; private stage = ''; private match = 0; private round = ''; /** The side of the player in the round before. */ private side = 0; private news: News | null = null; private changed = false; private from = 0; private until = 0; private seenAt = -9; private looked = 0;
   /** The time of the bomb is shown in digits; otherwise one has to listen to it. */ digits = true; private nth = el('span'); private clock = el('b'); private time = el('div', 'time', sign('bomb'), this.clock, this.nth); private halves = [halfOf(DEFEND), halfOf(ATTACK)] as const;
-  private head = el('h2'); private line = el('p'); private note = el('p', 'note'); private best = el('p', 'best'); private sum = el('p', 'sum'); private call = el('section', 'call', this.head, this.line, this.note, this.best, this.sum); private said = '';
+  private head = el('h2'); private line = el('p'); private note = el('p', 'note'); private best = el('div', 'best'); private sum = el('p', 'sum'); private call = el('section', 'call', this.head, this.line, this.note, this.best, this.sum); private said = '';
   private does = el('span'); private rest = el('b'); private done = el('i'); private work = el('div', 'work', sign('bomb'), sign('pliers'), this.does, this.rest, el('span', 'bar', this.done)); private signs = el('div', 'signs'); /** Size of their letters. */ private type = new Fitted(() => parseFloat(getComputedStyle(this.signs).fontSize) || 0); private shown = new Map<string, { e: HTMLElement; far: HTMLElement }>();
   /** Whom one watches. */ readonly watch = el('div', 'watch'); private seen = ''; private talk: Talk; /** What one has taken from whom in the round, and the other way round. */ private toll = el('div', 'toll'); private tolls = ''; private fingers: boolean;
   /** What the player is asked, and who of the own side has wanted a timeout already. */ private asked = el('p', 'asked'); private question = ''; private tired = new Set<Fighter>();
@@ -50,10 +51,12 @@ export class SiegeHud {
   /** Another language was chosen. */
   relabel(): void { this.signs.replaceChildren(); this.shown.clear(); this.said = this.seen = ''; this.question = this.tolls = '?'; }
 
-  /** Who is the last one of their side. */ private left: Left = 'me';
-  on(e: Extract<GameEvent, { type: 'bomb' | 'siege' | 'last' }>): void {
+  /** Who is the last one of their side. */ private left: Left = 'me'; private wielded = new Wielded();
+  on(e: Extract<GameEvent, { type: 'bomb' | 'siege' | 'last' | 'kill' }>): void {
     const m = this.c.match, me = m?.me; if (!m?.siege || !me) return;
     switch (e.type) {
+      case 'kill': this.wielded.on(e); break;
+      case 'siege': if (e.stage === 'ready') this.wielded.clear(); break;
       case 'last': this.news = 'lone'; this.left = e.who; this.from = this.t; this.until = this.t + LONE; break;
       case 'bomb':
         if (e.what === 'beep') { this.shown.get('bomb')?.e.firstElementChild?.animate([{ background: '#ff7a6c' }, { background: '#c22a34' }], 240); if (m.siege.stage === 'ticking') this.time.firstElementChild!.animate([{ opacity: 1, scale: 1.25 }, { opacity: 0.55, scale: 1 }], 260); }
@@ -72,7 +75,7 @@ export class SiegeHud {
   /** Notices that a round has gone on. */
   private enter(m: Match, s: Siege): void {
     const soon = s.stage === 'warm' && !s.waits && s.left <= BOMB.prompt, now = `${s.match} ${s.round} ${s.stage} ${soon} ${!!s.rest}`; if (now === this.stage) return; this.stage = now; if (this.match !== s.match) this.side = 0; this.match = s.match; this.news = null; this.from = this.t;
-    if (s.stage === 'ready') { const round = `${s.match} ${s.round}`; if (round !== this.round) { this.round = round; this.changed = this.side > 0 && this.side !== m.me.team; this.side = m.me.team; this.seenAt = -9; this.talk.radio.clear(); } this.news = s.rest ? 'rest' : 'ready'; this.until = this.t + TASK; } else if (soon) { this.news = 'start'; this.until = Infinity; } else if (s.stage === 'ticking') { this.news = 'planted'; this.until = this.t + CALL; } else if (s.stage === 'over') { this.news = 'over'; this.until = Infinity; if (s.cause === 'blown') this.from += SHOW; }
+    if (s.stage === 'ready') { const round = `${s.match} ${s.round}`; if (round !== this.round) { this.round = round; this.changed = this.side > 0 && this.side !== m.me.team; this.side = m.me.team; this.seenAt = -9; this.talk.radio.clear(); } this.news = s.rest ? 'rest' : 'ready'; this.until = this.t + TASK; } else if (soon) { this.news = 'start'; this.until = Infinity; } else if (s.stage === 'ticking') { if (!s.terms.laid) { this.news = 'planted'; this.until = this.t + CALL; } } else if (s.stage === 'over') { this.news = 'over'; this.until = Infinity; if (s.cause === 'blown') this.from += SHOW; }
   }
   private lay(p: Plate): void {
     put(this.nth, say(p.word, p.of)); put(this.clock, p.time); this.plate.classList.toggle('ticks', !!p.site); this.plate.classList.toggle('mute', !p.time); this.plate.classList.toggle('short', p.short); this.plate.classList.toggle('waits', p.calm);
@@ -90,7 +93,7 @@ export class SiegeHud {
   }
   private speak(m: Match, s: Siege): void {
     if (this.t > this.until) this.news = null; this.call.hidden = !this.news || this.t < this.from || m.phase === 'end' || ((this.news === 'planted' || this.news === 'lone') && (m.me.works || !!s.may(m.me))); if (this.call.hidden) { this.said = ''; return; } const c = callOf(this.news!, s, m, this.changed, this.left), site = c.site ?? '', b = c.best, d = this.news === 'over' && !this.lists(m) ? sumOf(tollOf(m)) : null;
-    const now = `${c.head} ${c.line} ${c.n} ${site} ${c.note} ${c.whose} ${b?.name} ${b?.feat} ${b?.n} ${d?.given} ${d?.taken}`; if (now === this.said) return; const fresh = !this.said; this.said = now; put(this.head, say(c.head, site)); put(this.line, say(c.line, c.n ?? '')); this.note.hidden = !c.note; if (c.note) put(this.note, say(c.note, c.whose || say('friend'))); this.best.hidden = !b; if (b) this.best.replaceChildren(sign('star'), say(b.feat, b.name || say(b.me ? 'you' : 'friend'), b.n)); this.sum.hidden = !d; if (d) put(this.sum, say('tollLine', d.given, d.taken)); this.call.className = `call ${sideOf(c.team)} ${this.news}`; if (fresh) this.call.animate([{ opacity: 0, clipPath: 'inset(0 50%)' }, { opacity: 1, clipPath: 'inset(0 0)' }], { duration: 260, easing: 'ease-out' });
+    const now = `${c.head} ${c.line} ${c.n} ${site} ${c.note} ${c.whose} ${b?.who} ${b?.feat} ${b?.n} ${d?.given} ${d?.taken}`; if (now === this.said) return; const fresh = !this.said; this.said = now; put(this.head, say(c.head, site)); put(this.line, say(c.line, c.n ?? '')); this.note.hidden = !c.note; if (c.note) put(this.note, say(c.note, c.whose || say('friend'))); this.best.hidden = !b; if (b) { const gun = b.feat === 'falls' ? this.wielded.of(b.who) : null; this.best.replaceChildren(b.feat === 'falls' ? featPicture(b.n, false) : sign(b.feat === 'planted' ? 'bomb' : 'pliers'), el('span', 'praised', el('small', '', sign('star'), say('bestOne')), el('b', '', b.name || say(b.me ? 'you' : 'friend')), el('span', '', say(b.line, b.n))), ...(gun ? [shape(gun)] : [])); } this.sum.hidden = !d; if (d) put(this.sum, say('tollLine', d.given, d.taken)); this.call.className = `call ${sideOf(c.team)} ${this.news}`; if (fresh) this.call.animate([{ opacity: 0, clipPath: 'inset(0 50%)' }, { opacity: 1, clipPath: 'inset(0 0)' }], { duration: 260, easing: 'ease-out' });
   }
   /** The bomb is planted or defused by whoever one sees through. */
   private labour(s: Siege, me: Fighter): void { const j = s.job, eye = this.eye, on = !!j && (j.who === eye || (eye === me && me.works)); this.work.hidden = !on; if (!on) return; this.work.className = `work ${j.what}`; put(this.does, say(j.what === 'plant' ? 'plants' : 'defuses')); put(this.rest, Math.max(0, j.of - j.t).toFixed(1)); this.done.style.scale = `${Math.min(1, j.t / j.of)} 1`; }
@@ -104,7 +107,7 @@ export class SiegeHud {
   /** Whom one watches after the own fall, and with which keys one sees more; fingers have buttons for that beside it. */
   private follow(m: Match): void {
     const { watch } = this.c, on = watch.on && m.phase !== 'end'; if (this.watch.hidden === on) this.watch.hidden = !on; if (!on) { this.seen = ''; return; } const f = watch.who, w = f && whomOf(f), c = this.fingers ? null : watch.choice, now = `${w ? Object.values(w).join(' ') : 'bomb'} ${c?.next} ${c?.to}`; if (now === this.seen) return; this.seen = now; this.watch.className = `watch ${sideOf(w?.team ?? 0)}`;
-    this.watch.replaceChildren(...(w ? [el('b', 'name', nameOf(f)), el('b', 'cash', cash(w.money)), shape(w.w)] : [sign('bomb'), el('b', 'name', say('watchBomb'))]), ...(c?.next ? [el('span', '', keyOf('fire') === say('leftButton') ? sign('click') : el('kbd', '', keyOf('fire')), say('another'))] : []), ...(c?.to ? [el('span', '', el('kbd', '', keyOf('jump')), say(c.to === 'eyes' ? 'fromEyes' : 'fromBehind'))] : []));
+    this.watch.replaceChildren(...(w ? [el('b', 'name', nameOf(f)), ...(m.terms.most ? [el('b', 'cash', cash(w.money))] : []), shape(w.w)] : [sign('bomb'), el('b', 'name', say('watchBomb'))]), ...(c?.next ? [el('span', '', keyOf('fire') === say('leftButton') ? sign('click') : el('kbd', '', keyOf('fire')), say('another'))] : []), ...(c?.to ? [el('span', '', el('kbd', '', keyOf('jump')), say(c.to === 'eyes' ? 'fromEyes' : 'fromBehind'))] : []));
   }
 
   // ---------------------------------------------------------------- signs in the picture and on the small map

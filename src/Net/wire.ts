@@ -20,7 +20,7 @@ import type { HitGroup } from '../Weapons/ballistics.ts';
 import { weapon, WEAPONS } from '../Weapons/defs.ts';
 
 /** Another number means that two pages do not understand each other. */
-const VERSION = 12;
+const VERSION = 13;
 /** Bytes that a room carries for one page, with something to spare. */
 const ROOM = 4096 - 40, letters = new TextEncoder(), bytes = (x: unknown): number => letters.encode(JSON.stringify(x)).length;
 /** Most people, hits, falls, grenades, things on the ground, words and lines of text in one message; most rounds in a match. */

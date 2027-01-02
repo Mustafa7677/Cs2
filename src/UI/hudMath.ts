@@ -19,7 +19,7 @@ export function cornersOf(g: Pick<Session, 'arms' | 'hp' | 'dead' | 'cone'>, f: 
   if (f) { const [mag, reserve] = roundsOf(f); return { hp: Math.ceil(f.hp), w: inHand(f.arms).w, mag, reserve, cone: strayOf(f), up: f.dead <= 0 }; } const { w, mag, reserve } = inHand(g.arms); return { hp: Math.ceil(g.hp), w, mag, reserve, cone: g.cone, up: g.dead <= 0 };
 }
 /** What one has to know at the beginning of a match. Each of it is said once in a visit (`known`), because a question may want to stand in its place. */
-export function firstWord(fingers: boolean, m: { siege: unknown; issued: boolean } | null, known: Set<string>): TextKey | null { const key: TextKey = fingers ? 'touchHelp' : !m ? 'rackHint' : m.siege ? 'siegeHint' : m.issued ? 'issuedHint' : 'matchHint'; if (known.has(key)) return null; known.add(key); return key; }
+export function firstWord(fingers: boolean, m: { siege: unknown; issued: boolean } | null, known: Set<string>): TextKey | null { const key: TextKey = fingers ? 'touchHelp' : !m ? 'rackHint' : m.siege ? (m.issued ? 'siegeHint' : 'retakeHint') : m.issued ? 'issuedHint' : 'matchHint'; if (known.has(key)) return null; known.add(key); return key; }
 /** Pixel of the picture of the map for a place in the world. */
 export const onRadar = (r: Pick<RadarImage, 'x0' | 'y0' | 'scale'>, x: number, y: number): [number, number] => [(x - r.x0) / r.scale, (r.y0 - y) / r.scale];
 /** How far the small map and the arrow of whoever looks along `yaw` are turned on it, degrees to the right: either the map turns, and their way is up, or north stays at the top. */

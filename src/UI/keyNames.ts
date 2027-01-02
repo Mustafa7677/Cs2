@@ -23,6 +23,6 @@ export const keyOf = (a: Action): string => keyName(now[a][0]!);
 export const keysOf = (a: Action): string => now[a].map((c) => keyName(c)).join(', ');
 
 /** Hints that name keys, and the actions in the order in which they name them. */
-const NAMED: Partial<Record<TextKey, readonly Action[]>> = { rackHint: ['stall'], matchHint: ['table', 'stall'], issuedHint: ['table'], siegeHint: ['stall', 'drop', 'mark', 'words', 'table'], keyThrow: ['fire', 'aim'], plantHint: ['use'], defuseHint: ['use'], takeHint: ['use'], reloadHint: ['reload'], readyHint: ['ready'] };
+const NAMED: Partial<Record<TextKey, readonly Action[]>> = { rackHint: ['stall'], matchHint: ['table', 'stall'], issuedHint: ['table'], siegeHint: ['stall', 'drop', 'mark', 'words', 'table'], retakeHint: ['stall', 'mark', 'words', 'table'], keyThrow: ['fire', 'aim'], plantHint: ['use'], defuseHint: ['use'], takeHint: ['use'], reloadHint: ['reload'], readyHint: ['ready'], keyPass: ['jump'] };
 /** A hint with the keys that the player has chosen; what else it tells comes after them. */
 export function told(key: TextKey, ...more: (string | number)[]): string { const s = say(key, ...(NAMED[key] ?? []).map((a) => keyName(now[a][0]!, true)), ...more); return s.slice(0, 1).toUpperCase() + s.slice(1); }

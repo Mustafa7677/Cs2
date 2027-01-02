@@ -20,6 +20,8 @@ export class BombView {
   /** `back`: puts it on the back of somebody; false when they are not in the picture. */
   constructor(g: GameRenderer, layer: LayerOf, stage: Stage, back: (f: Fighter, out: Xf) => boolean) { this.g = g; this.stage = stage; this.back = back; this.shape = partGeometry(weaponModel('resonator', g.q.dynShadow > 0 ? 0 : 1), layer); this.mat = g.mats.objectMaterial(); this.parts = new PartMeshes(this.shape, this.mat); this.parts.group.visible = false; g.scene.add(this.parts.group); }
   beep(): void { this.lit = 1; }
+  /** Until the next picture in which it is asked for. */
+  hide(): void { this.parts.group.visible = false; }
   /** Finds the place where it is seen; false when it is out of sight. */
   private find(): boolean {
     const { game } = this.stage, s = game instanceof Match ? game.siege : null; if (!s) return false; const b = s.bomb; if (b.by) return b.by.kind !== 'me' && !b.by.works && this.back(b.by, this.at);

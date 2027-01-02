@@ -17,7 +17,7 @@ const LATE = 3, PAUSE = 0.15;
 /** What there is to say about an event. */
 export function wordOf(e: GameEvent, g: Session & { siege?: Siege | null }): Word | null {
   switch (e.type) {
-    case 'siege': return e.stage === 'hunt' ? 'go' : e.stage === 'over' ? (g.siege?.winner === ATTACK ? 'att' : 'def') : null;
+    case 'siege': return e.stage === 'hunt' || e.go ? 'go' : e.stage === 'over' ? (g.siege?.winner === ATTACK ? 'att' : 'def') : null;
     case 'bomb': return e.what === 'planted' || e.what === 'defused' ? e.what : null;
     case 'last': return e.who === 'me' ? 'lastMe' : e.who === 'mate' ? 'lastMate' : 'lastFoe';
     default: return null;

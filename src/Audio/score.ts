@@ -58,7 +58,7 @@ export const PIECES: Readonly<Record<Piece, Sheet>> = {
 /** What has to be played when this happens; null: nothing any more; undefined: whatever plays goes on. */
 export function pieceFor(e: GameEvent, m: Pick<Match, 'siege' | 'me' | 'winner'>): Piece | null | undefined {
   const s = m.siege; switch (e.type) {
-    case 'siege': if (!s) return undefined; if (e.stage === 'ready') return (['ready0', 'ready1', 'ready2'] as const)[s.round % 3]!; if (e.stage === 'hunt') return 'go'; if (e.stage === 'over') return s.best?.who === m.me.id ? 'best' : e.ours ? 'won' : 'lost'; return e.stage === 'ticking' ? undefined : null;
+    case 'siege': if (!s) return undefined; if (e.stage === 'ready') return (['ready0', 'ready1', 'ready2'] as const)[s.round % 3]!; if (e.stage === 'hunt' || e.go) return 'go'; if (e.stage === 'over') return s.best?.who === m.me.id ? 'best' : e.ours ? 'won' : 'lost'; return e.stage === 'ticking' ? undefined : null;
     case 'round': { if (e.phase === 'play') return s ? undefined : 'go'; const w = m.winner; return (typeof w === 'number' ? w === m.me.team : w === m.me) ? 'victory' : 'defeat'; }
     default: return undefined;
   }

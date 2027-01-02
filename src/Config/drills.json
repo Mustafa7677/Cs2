@@ -1,0 +1,52 @@
+{
+  "meta": { "description": "Exercises for the aim: the player stands in one place of a town, and targets come up before them. Angles in degrees to both sides of the way in which the player looks at first, distances and heights in HU, times in seconds.", "gameVersion": "own" },
+  "stage": {
+    "ready": { "value": 2.4, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "Until the first target comes." },
+    "rest": { "value": 0.9, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "For so long after the end no press means anything: whoever still fires does not ask for another go." },
+    "finger": { "value": 0.5, "unit": "", "source": "own", "confidence": "DESIGN", "note": "Share of the points that a grade asks for where one aims with a finger." },
+    "wide": { "value": 1.5, "unit": "", "source": "own", "confidence": "DESIGN", "note": "So many times larger are discs and the lure for a finger: on a phone a target of the usual size is as large as a grain of rice." },
+    "rise": { "value": 0.23, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "In which a scarecrow stands up." },
+    "grace": { "value": 0.5, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "After a signal: a second press right behind the first one does not burn the next signal." },
+    "lies": { "value": 1.1, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "For which one that was brought down stays in the picture." }
+  },
+  "drills": [
+    {
+      "id": "zhamby", "what": "disc", "gun": "tulki", "time": 30, "grades": [200, 450, 750], "many": 1, "r": 8, "span": 28, "near": 300, "far": 600, "low": 34, "high": 92, "apart": [7, 40], "most": 20, "least": 8, "swift": 0.45, "slow": 1.6, "miss": 4,
+      "name": { "kk": "Жамбы ату", "ru": "Жамбы", "en": "Jamby" }, "line": { "kk": "Бірінен соң бірі шығатын нысаналар", "ru": "Мишени одна за другой", "en": "One target after another" },
+      "rule": { "kk": "Нысана түскен бойда келесісі шығады. Тез тигізген сайын ұпай көбейеді, мүлт кеткен оқ {0} ұпай алып қояды.", "ru": "Как только мишень сбита, появляется следующая. Чем быстрее попадание, тем больше очков, а промах отнимает {0}.", "en": "As soon as a target is down the next one appears. The quicker you hit, the more points; a miss costs {0}." }
+    },
+    {
+      "id": "blink", "what": "disc", "gun": "tulki", "time": 0, "grades": [250, 500, 700], "many": 1, "r": 11, "span": 20, "near": 340, "far": 420, "low": 40, "high": 84, "apart": [2.5, 5.5], "most": 100, "least": 0, "swift": 0.28, "slow": 0.9, "miss": 0, "rounds": 10, "wait": [0.9, 2.4], "stays": 1.1,
+      "name": { "kk": "Қас қағым", "ru": "Мгновение", "en": "Blink" }, "line": { "kk": "Реакция: он белгі", "ru": "Реакция: десять сигналов", "en": "Reaction: ten signals" },
+      "rule": { "kk": "Күтіңіз де, нысана шыққан сәтте атыңыз. Ерте атылған оқ сол белгінің ұпайын жояды.", "ru": "Ждите и стреляйте в тот миг, когда появится мишень. Выстрел раньше времени сжигает этот сигнал.", "en": "Wait, and fire the moment the target appears. A shot before that burns the signal." }
+    },
+    {
+      "id": "lure", "what": "lure", "gun": "ara", "time": 30, "grades": [180, 360, 540], "many": 1, "r": 13, "span": 26, "near": 380, "far": 380, "low": 64, "high": 138, "apart": [0, 90], "most": 2, "least": 2, "swift": 0, "slow": 1, "miss": 0,
+      "name": { "kk": "Шырға", "ru": "Вабило", "en": "Falcon lure" }, "line": { "kk": "Ұшқан нысанаға ілесу", "ru": "Вести летящую мишень", "en": "Follow a target in flight" },
+      "rule": { "kk": "Ату түймесін басып тұрып, көздеуішті ұшып жүрген шырғадан түсірмеңіз. Тиген әр оқ {1} ұпай береді.", "ru": "Держите огонь и ведите прицел за вабилом. Каждая попавшая пуля приносит {1} очка.", "en": "Hold the trigger and keep the crosshair on the lure as it flies. Every bullet that hits brings {1} points." }
+    },
+    {
+      "id": "heads", "what": "straw", "gun": "qasqyr", "time": 30, "grades": [150, 400, 700], "many": 1, "r": 12, "span": 28, "near": 340, "far": 780, "low": 0, "high": 0, "apart": [6, 40], "most": 25, "least": 10, "swift": 0.5, "slow": 2, "miss": 2, "body": 5, "stays": 3.2,
+      "name": { "kk": "Тек бас", "ru": "Только в голову", "en": "Heads only" }, "line": { "kk": "Қарақшының басын көздеу", "ru": "Пугала встают на разной дальности", "en": "Scarecrows near and far" },
+      "rule": { "kk": "Қарақшылар әр жерден тұрады. Басына тиген оқ қана құлатады, денесіне тигені {2} ұпай алып қояды.", "ru": "Пугала встают то ближе, то дальше. Сбивает только попадание в голову, а в тело отнимает {2}.", "en": "Scarecrows rise here and there. Only a hit in the head brings them down; one in the body costs {2}." }
+    },
+    {
+      "id": "volley", "what": "straw", "gun": "qasqyr", "time": 45, "grades": [250, 430, 620], "many": 1, "r": 12, "span": 12, "near": 300, "far": 700, "low": 0, "high": 0, "apart": [0, 90], "most": 10, "least": 5, "swift": 0, "slow": 1, "miss": 0, "body": 8, "recoil": true, "fars": [300, 420, 540, 680],
+      "name": { "kk": "Бір оқжатар", "ru": "Один магазин", "en": "One magazine" }, "line": { "kk": "Қарудың тебуін ұстау", "ru": "Удержать отдачу", "en": "Hold the recoil" },
+      "rule": { "kk": "Төрт қарақшы, әрқайсысына бір оқжатар. Ұңғыны төмен тартып, барлық оқты нысанада ұстаңыз.", "ru": "Четыре пугала, на каждое один магазин. Тяните ствол вниз, чтобы пули не уходили.", "en": "Four scarecrows, one magazine for each. Pull the muzzle down to keep the bullets on them." }
+    },
+    {
+      "id": "three", "what": "disc", "gun": "tulki", "time": 30, "grades": [220, 500, 850], "many": 3, "r": 9, "span": 28, "near": 300, "far": 560, "low": 34, "high": 92, "apart": [9, 60], "most": 30, "least": 0, "swift": 1.1, "slow": 3.6, "miss": 4, "each": 10,
+      "name": { "kk": "Үш нысана", "ru": "Три мишени", "en": "Three targets" }, "line": { "kk": "Бірден үшеуін түсіру", "ru": "Сбить все три сразу", "en": "Bring down all three" },
+      "rule": { "kk": "Үш нысана бірге шығады, үшеуі де түскенде келесі үшеуі келеді. Тез түсірсеңіз, {3} ұпайға дейін қосылады.", "ru": "Три мишени появляются вместе; когда сбиты все, выходят следующие три. За скорость добавляют до {3} очков.", "en": "Three targets appear together; when all are down the next three come. Speed adds up to {3} points." }
+    }
+  ],
+  "stands": {
+    "sarai": [-284, 1068, 96.03, 15],
+    "otyrar": [-1472, 184, 21, 30],
+    "syganaq": [-72, 1788, 32.03, 330],
+    "taraz": [-608, -644, 64.03, 345],
+    "almaty": [1792, 512, 96.03, 210],
+    "tortbaq": [472, -472, 40.03, 210]
+  }
+}

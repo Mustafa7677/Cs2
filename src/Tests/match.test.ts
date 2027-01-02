@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DT } from '../Config/index.ts';
 import type { Fighter } from '../Game/fighter.ts';
 import { kitOf } from '../Game/kit.ts';
-import { AGAIN, Match, SAFE, type Rules } from '../Game/match.ts';
+import { AGAIN, Match, RESULT, SAFE, type Rules } from '../Game/match.ts';
 import type { GameEvent } from '../Game/session.ts';
 import { B } from '../Input/buttons.ts';
 import { loadMap } from '../Maps/registry.ts';
@@ -63,7 +63,11 @@ describe('a match', () => {
 
   it('ends a round at the goal, shows the result for a while and begins anew', () => {
     const { p, foe } = duel({ goal: 1 }); p.at(foe).wait(0.8, B.FIRE); expect(p.m.phase).toBe('end'); expect(p.m.winner).toBe(p.m.me); expect(p.of('round')[0]).toMatchObject({ phase: 'end' }); const x = p.m.player.pos.x; p.wait(1, B.FWD | B.LEFT); expect(p.m.player.pos.x).toBeCloseTo(x, 0);
-    p.wait(12); expect(p.m.phase).toBe('play'); expect(p.m.me.kills).toBe(0); expect(p.m.people[0]!.deaths).toBe(0); expect(p.of('round').at(-1)).toMatchObject({ phase: 'play' });
+    p.wait(RESULT); expect(p.m.phase).toBe('play'); expect(p.m.me.kills).toBe(0); expect(p.m.people[0]!.deaths).toBe(0); expect(p.of('round').at(-1)).toMatchObject({ phase: 'play' });
+  });
+
+  it('goes on to the next match as soon as everybody who plays is ready', () => {
+    const { p, foe } = duel({ goal: 1 }); p.m.me.ready = true; p.at(foe).wait(0.8, B.FIRE); expect(p.m.phase).toBe('end'); expect(p.m.me.ready, 'what has been said before does not count').toBe(false); p.wait(3); expect(p.m.phase).toBe('end'); p.m.me.ready = true; p.wait(1.2); expect(p.m.phase).toBe('play'); expect(p.m.me.ready).toBe(false);
   });
 
   it('lets a blade cut a person, worse from behind', () => {

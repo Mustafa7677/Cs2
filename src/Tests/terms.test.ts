@@ -14,5 +14,5 @@ describe('the numbers of a match with the bomb', () => {
     for (const id of MAP_IDS) { const map = loadMap(id), all = sitesOf(map, {}), one = sitesOf(map, { kind: 'pairs' }); expect(all.map((s) => s.id).sort(), id).toEqual(['A', 'B']); expect(one.map((s) => s.id), id).toEqual([loneSite(id)]); expect(sitesOf(map, { kind: 'light' })).toHaveLength(2); }
     expect(sitesOf(loadMap('sarai'), { kind: 'pairs' })).toBe(sitesOf(loadMap('sarai'), { kind: 'pairs' }));
   });
-  it('tell how many play on each side', () => { expect(seatsOf({})).toBe(5); expect(seatsOf({ kind: 'light' })).toBe(5); expect(seatsOf({ kind: 'pairs' })).toBe(2); });
+  it('tell how many play on each side', () => { expect(seatsOf({})).toBe(5); expect(seatsOf({ kind: 'light' })).toBe(5); expect(seatsOf({ kind: 'pairs' })).toBe(2); expect(seatsOf({ kind: 'pairs' }, 2)).toBe(2); });
 });

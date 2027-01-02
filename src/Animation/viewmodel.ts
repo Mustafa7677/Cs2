@@ -4,13 +4,17 @@ import { blendPose, FIST, newPose, OPEN, PINCH, POINT, RELAX, type HandPose } fr
 import { EXTRA_HOLDS, HOLDS, type HandAt } from '../Models/weapons/holds.ts';
 import { weaponModel } from '../Models/weapons/index.ts';
 import { idleClip, type Clip, type HandKey, type Key } from './clips.ts';
-import { damp, euler, smooth01, Xf } from './xf.ts';
+import { basis, damp, euler, smooth01, Xf } from './xf.ts';
 
 const GRASP = graspData as unknown as Record<string, Record<string, HandPose>>, NAMED: Record<string, HandPose> = { open: OPEN, relax: RELAX, point: POINT, pinch: PINCH, fist: FIST };
 /** Places that do not depend on the weapon, in view space, for the left hand unless noted. */
 const PLACES: Record<string, HandAt> = {
   low: { on: '', p: [3.5, 8.2, -17], q: euler(-100, -34, -20), pose: 'relax' },
   steady: { on: '', p: [9.5, 6.4, -9.4], q: euler(-140, -6, -30), pose: 'relax' },
+  // a fist beside the head
+  high: { on: '', p: [3, 12, 11], q: euler(-100, -84, -20), pose: 'fist' },
+  // the open hand lies on the breast
+  heart: { on: '', p: [3.8, 5.7, -13.5], q: basis([0.1, -0.94, 0.33], [1, 0.1, 0]), pose: 'open' },
 };
 /** Is it held with both hands? The other one comes to a grenade only for the pin. */
 export const twoHands = (id: string): boolean => !!HOLDS[id]?.fore && !['smoke', 'flash', 'he', 'incendiary', 'decoy', 'molotov'].includes(id);

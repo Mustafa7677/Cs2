@@ -46,6 +46,8 @@ export class FireView {
   }
   /** Call for every picture. `rags`: what burns on bottles; `veil`: how much light comes from a place to the eye, if there is smoke. */
   update(rags: readonly Rag[], veil?: (p: V3) => number): void { this.put(this.stage.game.air.fires, rags, veil); }
+  /** Until the next picture in which it is asked for. */
+  hide(): void { this.mesh.visible = false; }
   /** Shows one tongue before the eyes, so that the graphics card knows it before the first bottle breaks. */
   rehearse(cam: V3 & { yaw: number }): void { const { a, b } = this.tongues; a.set([cam.x + Math.cos(cam.yaw * DEG) * 90, cam.y + Math.sin(cam.yaw * DEG) * 90, cam.z - 20, 14]); b.set([40, 0.3, 1, 0.6]); this.geo.instanceCount = 1; this.mesh.visible = true; for (const k of ['aA', 'aB']) this.geo.getAttribute(k).needsUpdate = true; }
   dispose(): void { this.g.overlay.remove(this.mesh); this.geo.dispose(); (this.mesh.material as THREE.Material).dispose(); }

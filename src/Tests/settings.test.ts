@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULTS, eased, goalOf, guessQuality, kindFor, Memory, playOf, RANGE, repair, rulesOf, Way, type Play } from '../Client/settings.ts';
+import { DEFAULTS, eased, goalOf, guessQuality, hurts, kindFor, Memory, playOf, RANGE, repair, rulesOf, trades, Way, type Play } from '../Client/settings.ts';
 import { finest, Pace } from '../Client/pace.ts';
 import { exchange, USUAL } from '../Game/shop.ts';
 import { MAP_IDS } from '../Maps/registry.ts';
@@ -22,6 +22,7 @@ describe('settings', () => {
   it('remember whether bots play in a room, and switch them off for whoever has asked for none of them before', () => { expect(DEFAULTS.roomFill).toBe(true); expect(repair({ roomFill: false, roomBots: 7 })).toEqual({ ...DEFAULTS, roomFill: false, roomBots: 7 }); for (const x of ['no', 0, null]) expect(repair({ roomFill: x }).roomFill).toBe(true); expect(repair({ roomBots: 0 })).toEqual({ ...DEFAULTS, roomFill: false }); expect(repair({ roomBots: 0, roomFill: true })).toEqual(DEFAULTS); });
   it('remember the last room apart from the last match with bots', () => { expect(repair({ era: DEFAULTS.era, roomMode: 'together', roomBots: 7, bots: 0 })).toEqual({ ...DEFAULTS, roomMode: 'together', roomBots: 7, bots: 1 }); expect(repair({ roomMode: 'x', roomBots: 3.4 })).toEqual({ ...DEFAULTS, roomBots: 3 }); expect(repair({ roomBots: 40 }).roomBots).toBe(9); expect(repair({ era: DEFAULTS.era, mode: 'together' }).mode, 'only with friends').toBe('bomb'); });
   it('begin with the competitive rounds, and show them once to whoever has played before they were made', () => { expect(DEFAULTS.mode).toBe('bomb'); expect(DEFAULTS.roomMode).toBe('bomb'); const old = repair({ mode: 'free', roomMode: 'teams', level: 2, bots: 7 }); expect(old.mode).toBe('bomb'); expect(old.roomMode).toBe('bomb'); expect([old.level, old.bots]).toEqual([2, 7]); const again = repair(JSON.parse(JSON.stringify({ ...old, mode: 'race', roomMode: 'teams' }))); expect(again.mode).toBe('race'); expect(again.roomMode).toBe('teams'); });
+  it('remember which exercise for the aim was chosen last, or that the practice is free', () => { expect(DEFAULTS.trial).toBeNull(); expect(repair({ trial: 'lure' }).trial).toBe('lure'); for (const x of ['chess', '', 3, null, {}]) expect(repair({ trial: x }).trial).toBeNull(); });
   it('may hold practice, which is not for a room', () => { expect(repair({ era: DEFAULTS.era, mode: 'practice' }).mode).toBe('practice'); expect(repair({ era: DEFAULTS.era, roomMode: 'practice' }).roomMode).toBe('bomb'); });
   it('remember the town, as long as there is one of that name', () => { expect(DEFAULTS.map).toBe('sarai'); expect(MAP_IDS.length).toBeGreaterThan(1); for (const map of MAP_IDS) expect(repair({ map }).map).toBe(map); for (const map of ['atlantis', '', 5, null, {}, 'toString', '__proto__']) expect(repair({ map }).map, String(map)).toBe('sarai'); });
   it('remember where the buttons for fingers were put, and how large they are', () => { const pad = { size: 1.2, wide: { fire: [-20, -30.5, 1.5] }, tall: {} }; expect(repair({ pad }).pad).toEqual(pad); for (const bad of ['left', null, [], 3]) expect(repair({ pad: bad }).pad).toEqual(DEFAULTS.pad); expect(repair(null).pad, 'everybody has their own').not.toBe(repair(null).pad); });
@@ -65,14 +66,14 @@ describe('the rules of a match', () => {
   it('spare the own side when that was switched off', () => { expect(rulesOf({ ...DEFAULTS, friendly: false }, false)).not.toHaveProperty('friendly'); expect(rulesOf({ ...DEFAULTS, mode: 'teams' }, false)).not.toHaveProperty('friendly'); });
   it('know the light match and two against two, alone and in a room', () => {
     for (const room of [false, true]) {
-      const rules = (play: 'light' | 'pairs', more = {}): ReturnType<typeof rulesOf> => rulesOf({ ...DEFAULTS, bots: 7, roomBots: 2, level: 2, mode: play, roomMode: play, ...more }, room);
+      const rules = (play: 'light' | 'pairs' | 'retake', more = {}): ReturnType<typeof rulesOf> => rulesOf({ ...DEFAULTS, bots: 7, roomBots: 2, level: 2, mode: play, roomMode: play, ...more }, room);
       expect(rules('light'), 'five against five, and nobody hurts the own side').toEqual({ mode: 'bomb', kind: 'light', bots: 9, level: 2, goal: 8, warm: true }); expect(rules('pairs')).toEqual({ mode: 'bomb', kind: 'pairs', bots: 3, level: 2, goal: 9, warm: true, friendly: true });
-      expect(rules('pairs', { friendly: false })).not.toHaveProperty('friendly'); for (const play of ['light', 'pairs'] as const) expect(rules(play, { length: 'short' })!.goal, 'only the competitive match can be short').toBe(goalOf(play, { length: 'full' }));
+      expect(rules('retake'), 'alone one begins at once, and nobody hurts the own side').toEqual({ mode: 'bomb', kind: 'retake', bots: 6, level: 2, goal: 8, ...(room && { warm: true }) }); expect(rules('pairs', { friendly: false })).not.toHaveProperty('friendly'); for (const play of ['light', 'pairs', 'retake'] as const) expect(rules(play, { length: 'short' })!.goal, 'only the competitive match can be short').toBe(goalOf(play, { length: 'full' }));
     }
   });
   it('tell what was chosen, also when they came from another page', () => {
-    for (const play of ['bomb', 'light', 'pairs', 'teams', 'together', 'free', 'race', 'snipers'] as const) { expect(playOf(rulesOf({ ...DEFAULTS, roomMode: play }, true)!)).toBe(play); expect(repair({ era: DEFAULTS.era, roomMode: play }).roomMode).toBe(play); }
-    expect((['bomb', 'light', 'pairs', 'teams', 'practice'] as Play[]).map(kindFor)).toEqual(['match', 'light', 'pairs', null, null]);
+    for (const play of ['bomb', 'light', 'pairs', 'retake', 'teams', 'together', 'free', 'race', 'snipers'] as const) { expect(playOf(rulesOf({ ...DEFAULTS, roomMode: play }, true)!)).toBe(play); expect(repair({ era: DEFAULTS.era, roomMode: play }).roomMode).toBe(play); }
+    expect((['bomb', 'light', 'pairs', 'retake', 'teams', 'practice'] as Play[]).map(kindFor)).toEqual(['match', 'light', 'pairs', 'retake', null, null]); expect((['bomb', 'light', 'pairs', 'retake', 'teams', 'practice'] as Play[]).map(trades), 'weapons are bought').toEqual([true, true, true, false, false, false]); expect((['bomb', 'light', 'pairs', 'retake', 'teams'] as Play[]).map(hurts), 'one may hurt the own side').toEqual([true, false, true, false, false]);
   });
   it('are kept between visits', () => { expect(repair({ length: 'short', friendly: false })).toEqual({ ...DEFAULTS, length: 'short', friendly: false }); expect(repair({ length: 'endless', friendly: 'no' })).toEqual(DEFAULTS); });
 });

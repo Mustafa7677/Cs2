@@ -1,10 +1,11 @@
 /** What the display tells about a round with the bomb, worked out apart from the page so that it can be tested. */
 import { BOMB } from '../Config/index.ts';
-import type { Fighter } from '../Game/fighter.ts';
+import { foes, type Fighter } from '../Game/fighter.ts';
 import type { Match } from '../Game/match.ts';
 import type { Left } from '../Game/roll.ts';
 import { partOf } from '../Game/format.ts';
-import { ATTACK, DEFEND, startOf, type Siege, type SiteId, type Stage } from '../Game/siege.ts';
+import type { GameEvent } from '../Game/session.ts';
+import { ATTACK, DEFEND, startOf, type Best, type Siege, type SiteId, type Stage } from '../Game/siege.ts';
 import type { Site } from '../Maps/types.ts';
 import { v3, type V3 } from '../Physics/vec.ts';
 import type { Mark } from './radar.ts';
@@ -37,16 +38,24 @@ export const SHOW = 1.3;
 /** The occasions on which something is called out over the picture. */
 export type News = 'ready' | 'planted' | 'over' | 'start' | 'rest' | 'lone';
 /** `team`: the side in whose colour it stands; `n`: the number that belongs into the line; `note`: what is special about this round, or who has planted the bomb; `whose`: the name that belongs into it. */
-export interface Call { head: TextKey; line: TextKey; n: number | null; site: SiteId | null; team: number; note: TextKey | null; whose: string; best: { name: string; me: boolean; feat: TextKey; n: number } | null }
+export interface Call { head: TextKey; line: TextKey; n: number | null; site: SiteId | null; team: number; note: TextKey | null; whose: string; best: { who: number; name: string; me: boolean; feat: Best['feat']; /** What for, with `n` in it. */ line: TextKey; n: number } | null }
 const LONE = { me: 'leftMe', mate: 'leftMate', foe: 'leftFoe' } as const, FEAT = { falls: 'bestFalls', planted: 'bestPlanted', defused: 'bestDefused' } as const;
 /** `changed`: the player was on the other side before; `left`: who is the last one of their side. */
 export function callOf(n: News, s: Siege, m: Match, changed: boolean, left: Left = 'me'): Call {
   const { me } = m, attack = me.team === ATTACK, plain = { n: null, site: null, note: null, whose: '', best: null };
+  if (s.terms.laid && (n === 'ready' || n === 'start')) return { ...plain, head: n === 'start' ? 'startsNow' : attack ? 'holdSite' : 'takeSite', line: attack ? 'holdTask' : 'takeTask', site: s.bomb.site, team: me.team, note: n === 'start' ? null : s.wins.some((w) => w >= s.target - 1) ? 'matchPoint' : changed ? (attack ? 'nowAttack' : 'nowDefend') : s.fresh ? 'pistolRound' : s.round === s.part.last ? 'lastOfHalf' : null };
   if (n === 'ready') return { ...plain, head: attack ? (changed ? 'nowAttack' : 'youAttack') : changed ? 'nowDefend' : 'youDefend', line: attack ? (s.bomb.by === me ? 'youCarry' : 'plantTask') : 'guardTask', team: me.team, note: s.wins.some((w) => w >= s.target - 1) ? 'matchPoint' : s.fresh ? 'pistolRound' : s.part.extra && s.round === s.part.first && !s.part.turn ? 'extraTime' : s.round === s.part.last ? 'lastOfHalf' : null };
   if (n === 'start') return { ...plain, head: 'startsNow', line: attack ? 'plantTask' : 'guardTask', team: me.team }; if (n === 'rest') { const side = s.rest?.side ?? me.team, left = s.rests[side - 1] ?? 0; return { ...plain, head: side === ATTACK ? 'attRest' : 'defRest', line: left ? 'restsLeft' : 'lastRest', n: left, team: side }; }
   if (n === 'lone') { const foe = left === 'foe', side = foe ? me.team : ATTACK + DEFEND - me.team; return { ...plain, head: LONE[left], line: foe ? 'leftOurs' : 'leftRivals', n: s.standing(side), team: ATTACK + DEFEND - side }; }
   if (n === 'planted') { const f = s.deed; return { ...plain, head: 'plantedAt', line: attack ? 'keepIt' : 'defuseIt', site: s.bomb.site, team: ATTACK, note: f && (f === me ? 'youPlanted' : 'hePlanted'), whose: f?.name ?? '' }; }
-  const b = s.best, f = b && m.all.find((o) => o.id === b.who); return { ...plain, head: s.winner === ATTACK ? 'attWin' : 'defWin', line: s.cause === 'fallen' ? (s.winner === ATTACK ? 'defFell' : 'attFell') : s.cause === 'time' ? 'timeUp' : s.cause === 'blown' ? 'hasBlown' : 'hasDefused', team: s.winner, best: b && f ? { name: f.name, me: f === me, feat: FEAT[b.feat], n: b.n } : null };
+  const b = s.best, f = b && m.all.find((o) => o.id === b.who); return { ...plain, head: s.winner === ATTACK ? 'attWin' : 'defWin', line: s.cause === 'fallen' ? (s.winner === ATTACK ? 'defFell' : 'attFell') : s.cause === 'time' ? 'timeUp' : s.cause === 'blown' ? 'hasBlown' : 'hasDefused', team: s.winner, best: b && f ? { who: f.id, name: f.name, me: f === me, feat: b.feat, line: FEAT[b.feat], n: b.n } : null };
+}
+/** With which weapon everybody has brought down the most in this round. */
+export class Wielded {
+  private all = new Map<number, Map<string, number>>();
+  clear(): void { this.all.clear(); }
+  on({ who, by, w }: Extract<GameEvent, { type: 'kill' }>): void { if (!by || !w || !foes(by, who)) return; const l = this.all.get(by.id) ?? new Map<string, number>(), n = (l.get(w.id) ?? 0) + 1; /* of two that are equal the later one counts */ l.delete(w.id); l.set(w.id, n); this.all.set(by.id, l); }
+  of(id: number): string | null { let best: string | null = null, most = 0; for (const [w, n] of this.all.get(id) ?? []) if (n >= most) { best = w; most = n; } return best; }
 }
 
 /** What stands over the table in the break before another half. `sum`: money that everybody begins with; `waits`: the player wants to go on, others have not said so yet. */
@@ -55,11 +64,14 @@ export function breakOf(s: Siege, m: Match): Break | null {
   if (s.stage !== 'half') return null; const next = partOf(s.round + 1, m.rules.goal, s.kind); return { head: next.turn ? 'sidesChange' : 'extraTime', sum: startOf(next, s.terms), left: Math.ceil(s.left), waits: m.me.ready && m.people.some((f) => !m.bot(f) && !f.ready) };
 }
 
+/** So long before the next match nobody is asked any more, seconds. */
+const BEGINS = 1;
 /** What the player is asked below the plate: to say that they are ready, or whether a timeout that somebody of their side wants suits them. `note`: why, with the name `who` in it; `done`: they have answered; `aside`: the table is open, so it stands beside that. */
 export interface Ask { what: 'ready' | 'rest'; note: TextKey | null; who: string; done: boolean; aside: boolean }
-export function askOf(s: Siege, m: Match): Ask | null {
-  const { me } = m, warm = s.stage === 'warm', aside = s.stage === 'half', { waits } = s; if (m.phase === 'end' || (warm && !waits && s.left <= BOMB.prompt)) return null;
-  if (warm || aside || s.rest || waits) return { what: 'ready', note: aside ? null : waits ? 'warmWait' : me.ready ? (m.takers.some((f) => f !== me && !f.ready) ? 'waitReady' : null) : warm ? 'warmTask' : null, who: '', done: me.ready, aside };
+export function askOf(s: Siege | null, m: Match): Ask | null {
+  const { me } = m, others = (): boolean => m.takers.some((f) => f !== me && !f.ready); if (m.phase === 'end') return m.left <= BEGINS ? null : { what: 'ready', note: me.ready && others() ? 'waitReady' : null, who: '', done: me.ready, aside: true }; if (!s) return null;
+  const warm = s.stage === 'warm', aside = s.stage === 'half', { waits } = s; if (warm && !waits && s.left <= BOMB.prompt) return null;
+  if (warm || aside || s.rest || waits) return { what: 'ready', note: aside ? null : waits ? 'warmWait' : me.ready ? (others() ? 'waitReady' : null) : warm ? 'warmTask' : null, who: '', done: me.ready, aside };
   const f = !me.asks && !me.works && s.rests[me.team - 1]! > 0 ? m.takers.find((o) => o !== me && o.team === me.team && o.asks) : null; return f ? { what: 'rest', note: 'wantsRest', who: f.name, done: false, aside } : null;
 }
 
@@ -70,7 +82,7 @@ const middle = (q: Site): { x: number; y: number } => ({ x: (q.x0 + q.x1) / 2, y
 export interface Pointer { kind: 'site' | 'bomb'; id: string; p: V3 }
 /** `eye`: the one through whose eyes the round is seen; `sees`: the bomb lies in sight. */
 export function pointersOf(m: Match, s: Siege, eye: Fighter, sees: boolean): Pointer[] {
-  const b = s.bomb, bomb: Pointer = { kind: 'bomb', id: b.site ?? '', p: v3(b.p.x, b.p.y, b.p.z + LOW) }, at = eye.player.pos, bombs = Math.hypot(at.x - b.p.x, at.y - b.p.y, at.z - b.p.z) > NEAR ? [bomb] : []; if (s.done) return []; if (s.stage === 'ticking') return bombs;
+  const b = s.bomb, bomb: Pointer = { kind: 'bomb', id: b.site ?? '', p: v3(b.p.x, b.p.y, b.p.z + LOW) }, at = eye.player.pos, bombs = Math.hypot(at.x - b.p.x, at.y - b.p.y, at.z - b.p.z) > NEAR ? [bomb] : []; if (s.done) return []; if (s.stage === 'ticking' || b.set) return bombs;
   const here = s.siteAt(at), sites = s.sites.filter((q) => q.id !== here).map((q): Pointer => ({ kind: 'site', id: q.id, p: v3(middle(q).x, middle(q).y, q.z0 + HIGH) })); return known(s, m.me, sees) ? [...sites, ...bombs] : sites;
 }
 /** Signs of a size that would cover each other move apart to the left and to the right: by how much each. */
@@ -79,7 +91,7 @@ export function apart(l: readonly { x: number; y: number }[], w: number, h: numb
 }
 /** The same for the small map. Whoever has the bomb is marked there for the own side. */
 export function blipsOf(m: Match, s: Siege, eye: Fighter, sees: boolean): Mark[] {
-  const b = s.bomb, sites = [...s.sites].sort((a, c) => a.id.localeCompare(c.id)).map((q): Mark => ({ ...middle(q), kind: 'site', word: q.id, ...(s.stage === 'ticking' && b.site === q.id && { hot: true }) })), f = b.by, p = f ? f.player.pos : b.p, mate = !!f && f !== eye && f.team === m.me.team;
+  const b = s.bomb, sites = [...s.sites].sort((a, c) => a.id.localeCompare(c.id)).map((q): Mark => ({ ...middle(q), kind: 'site', word: q.id, ...(b.set && !s.done && b.site === q.id && { hot: true }) })), f = b.by, p = f ? f.player.pos : b.p, mate = !!f && f !== eye && f.team === m.me.team;
   return !s.done && (mate || (!f && known(s, m.me, sees))) ? [...sites, { x: p.x, y: p.y, kind: 'bomb' }] : sites;
 }
 /** Metres, as people say them. */

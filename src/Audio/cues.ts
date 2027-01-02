@@ -23,7 +23,7 @@ export function cuesOf(e: GameEvent, ear: V3, nth = 1): Cue[] {
   switch (e.type) {
     case 'shot': {
       const hits = e.flights.flatMap((f) => f.impacts.slice(0, 2)).filter((i) => !i.wet && (i.kind !== 'exit' || dist(i.p, ear) < 500)).sort((a, b) => a.dist - b.dist).slice(0, e.flights.length > 1 ? 3 : 2), many = e.flights.length > 1 ? 0.6 : 1;
-      return [{ key: `shot:${e.w.id}`, gain: e.w.sound.loud, send: 0.3 }, ...hits.map((i): Cue => ({ key: `strike:${i.kind === 'body' ? 'fabric' : i.kind === 'glass' ? 'glass' : surfaceName(i.surface)}`, gain: (i.kind === 'exit' ? 0.4 : 0.85) * many, at: i.p, near: 130, send: 0.35, delay: far(i.p, ear) }))];
+      return [{ key: `shot:${e.w.id}`, gain: e.w.sound.loud, send: 0.3 }, ...hits.map((i): Cue => ({ key: `strike:${i.kind === 'glass' ? 'glass' : i.kind === 'body' && surfaceName(i.surface) !== 'wood' ? 'fabric' : surfaceName(i.surface)}`, gain: (i.kind === 'exit' ? 0.4 : 0.85) * many, at: i.p, near: 130, send: 0.35, delay: far(i.p, ear) }))];
     }
     case 'dry': return [{ key: 'dry', gain: 0.55, send: 0.1 }];
     case 'zoom': return [{ key: 'hand:boltUp', gain: 0.16, rate: 1.5 }];
@@ -47,10 +47,11 @@ export function cuesOf(e: GameEvent, ear: V3, nth = 1): Cue[] {
     case 'bought': return e.who.kind === 'me' ? trade(e.id, e.back) : [];
     case 'loot': return e.what === 'laid' ? falls(e.thing, ear) : e.who?.kind === 'me' ? [...GRIP] : e.who ? near(GRIP, e.who.player.pos, ear) : [];
     case 'bomb': return device(e, ear);
-    case 'siege': return e.stage === 'hunt' ? [{ key: 'go', gain: 0.4, signal: true }] : e.stage === 'over' ? [{ key: `round:${e.ours ? 'ours' : 'theirs'}`, gain: 0.6, delay: 0.35, signal: true }] : [];
+    case 'siege': return e.stage === 'hunt' || e.go ? [{ key: 'go', gain: 0.4, signal: true }] : e.stage === 'over' ? [{ key: `round:${e.ours ? 'ours' : 'theirs'}`, gain: 0.6, delay: 0.35, signal: true }] : [];
     case 'beacon': return [{ key: `mark:${e.kind === 'foe' ? 'foe' : 'place'}`, gain: 0.42, signal: true }];
     case 'chat': case 'radio': return [{ key: 'word', gain: 0.2, signal: true }];
     case 'rest': return [{ key: 'go', gain: 0.45, rate: 0.7, signal: true }];
+    case 'drill': return tells(e);
     case 'person': return others(e.who, e.e, ear);
     case 'kill': { if (e.who.kind === 'me') return []; const at = { ...e.who.player.pos }, d = far(at, ear); return dist(at, ear) > HEAR.body ? [] : [{ key: 'thud', gain: 0.7, at, near: 110, send: 0.3, delay: d + 0.42 }, { key: 'hand:rattle', gain: 0.7, at, near: 90, send: 0.25, delay: d + 0.6 }]; }
     default: return [];
@@ -64,6 +65,10 @@ const trade = (id: string, back: boolean): Cue[] => back ? [{ key: 'hand:cloth',
 function falls(t: Thing, ear: V3): Cue[] { const l: Cue[] = t.w && !t.w.grenade ? [{ key: 'clink:hard', gain: 0.75, rate: 0.7 }, { key: 'hand:rattle', gain: 0.8, delay: 0.03 }] : [{ key: t.w ? 'clink:soft' : 'hand:rattle', gain: 0.6 }]; return dist(t.p, ear) > HEAR.body ? [] : l.map((c) => ({ ...c, at: t.p, near: 110, send: 0.3, delay: (c.delay ?? 0) + DOWN + far(t.p, ear) })); }
 /** The same at somebody else's hands, if they are near enough. */
 const near = (l: readonly Cue[], p: V3, ear: V3): Cue[] => { const at = { x: p.x, y: p.y, z: p.z + 40 }; return dist(at, ear) > HEAR.load ? [] : l.map((c) => ({ ...c, at, near: 80, send: 0.2, delay: (c.delay ?? 0) + far(at, ear) })); };
+/** An exercise for the aim begins, is over, or a signal in it is lost. That something was hit is heard already. */
+function tells(e: Extract<GameEvent, { type: 'drill' }>): Cue[] {
+  switch (e.what) { case 'count': return [{ key: 'press', gain: 0.6, rate: e.n > 1 ? 1 : 1.5, signal: true }]; case 'go': return [{ key: 'go', gain: 0.45, signal: true }]; case 'over': return [{ key: 'go', gain: 0.5, rate: 0.7, signal: true }]; case 'early': return [{ key: 'word', gain: 0.4, rate: 0.55, signal: true }]; case 'gone': return [{ key: 'word', gain: 0.3, rate: 0.7, signal: true }]; default: return []; }
+}
 /** What the bomb does, and what is done with it. */
 function device(e: Extract<GameEvent, { type: 'bomb' }>, ear: V3): Cue[] {
   const at = { ...e.p }, delay = far(at, ear), near = dist(at, ear); switch (e.what) {

@@ -10,6 +10,7 @@ import type { Flight, HitGroup } from '../Weapons/ballistics.ts';
 import type { WeaponDef } from '../Weapons/defs.ts';
 import type { Launch } from '../Weapons/lob.ts';
 import type { Airborne, AirEvent } from './airborne.ts';
+import type { DrillEvent } from './drill.ts';
 import type { Dummy, DummyEvent } from './dummies.ts';
 import type { Reason } from './economy.ts';
 import type { Fighter } from './fighter.ts';
@@ -38,7 +39,7 @@ export interface Command { buttons: number; /** Went down since the last tick. *
 export interface Aim { yaw: number; pitch: number }
 /** The blade met something. */
 export type CutEvent = { type: 'cut'; p: V3; n: V3; surface: number; body: boolean };
-export type GameEvent = MoveEvent | ArmsEvent | DummyEvent | CutEvent | AirEvent | SiegeEvent | LootEvent
+export type GameEvent = MoveEvent | ArmsEvent | DummyEvent | DrillEvent | CutEvent | AirEvent | SiegeEvent | LootEvent
   | { type: 'shot'; w: WeaponDef; flights: Flight[]; tracer: boolean }
   /** The player hit somebody or something. */ | { type: 'hit'; id: number; group: HitGroup; damage: number; killed: boolean; p: V3; /** It was somebody of their own side. */ mate?: boolean }
   | { type: 'glass'; pane: number; p: V3; dir: V3 }

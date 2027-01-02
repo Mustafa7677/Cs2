@@ -3,6 +3,8 @@ import './UI/menu.css';
 import './UI/hud.css';
 import './UI/stall.css';
 import './UI/pad.css';
+import './UI/finale.css';
+import './UI/trial.css';
 import { App } from './Client/app.ts';
 import { mountTowns } from './Editor/towns.ts';
 import { held, hold, Logbook } from './Client/logbook.ts';

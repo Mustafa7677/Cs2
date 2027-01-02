@@ -15,7 +15,7 @@ import { told } from './keyNames.ts';
 import { Laurels, type LaurelDeeds } from './laurels.ts';
 import { Lines, nameOf, sideOf } from './lines.ts';
 import { aimedAt, atLast, endOf, foremost, linesOf, onScreen, rowsOf, wonBy, woundAt } from './matchMath.ts';
-import { breakOf, SHOW } from './siegeMath.ts';
+import { askOf, breakOf, SHOW } from './siegeMath.ts';
 import type { Mark } from './radar.ts';
 import { shape, sign } from './signs.ts';
 import { glass } from './glass.ts';
@@ -67,7 +67,7 @@ export class MatchHud {
   frame(dt: number, m: Match): void {
     this.t += dt; this.feed.frame(this.t); if (!this.told.hidden && this.t > this.toldUntil) this.told.hidden = true; this.names(m); if (m.phase !== 'end') this.warn(m); if (m.dead <= 0) this.kills = m.me.kills;
     // after a fall one sees who has brought it about and then the others, so the table opens only on demand, and in the break between two halves
-    this.report(m); const over = m.phase === 'end', open = over || this.table || m.siege?.stage === 'half', { root } = this.board; if (root.hidden === open) { root.hidden = !open; this.board.clear(); } if (open && this.t > this.next) { this.next = this.t + 0.15; this.board.below = over ? this.laurels.sum() : null; if (m.siege) this.rounds(m, over); else this.list(m, over); }
+    this.report(m); const { podium } = this.c, over = m.phase === 'end'; if (this.table && podium.on) podium.skip(); const open = !podium.on && (over || this.table || m.siege?.stage === 'half'), { root } = this.board; if (root.hidden === open) { root.hidden = !open; this.board.clear(); } if (open && this.t > this.next) { this.next = this.t + 0.15; this.board.below = over ? this.laurels.sum() : null; if (m.siege) this.rounds(m, over); else this.list(m, over); }
   }
   /** The table is open. */
   get tabled(): boolean { return !this.board.root.hidden; }
@@ -87,11 +87,13 @@ export class MatchHud {
     for (const [f, e] of this.named) if (!m.people.includes(f)) { e.remove(); this.named.delete(f); }
   }
   private rounds(m: Match, over: boolean): void {
-    const s = m.siege!, won = over ? wonBy(m) : null, b = over ? null : breakOf(s, m); if (b) { this.board.siege(boardOf(m)!, { head: say(b.head), won: false, note: say('startsWith', cash(b.sum)), foot: [say('breakLeft', b.left), ...(b.waits ? [say('waitReady')] : this.fingers || m.me.ready ? [] : [told('readyHint')])].join('. ') }); return; }
-    this.board.siege(boardOf(m)!, { head: won ? say(won.mine ? 'victory' : 'defeat') : say(playOf(m.rules)), won: !!won?.mine, note: `${say(m.map.meta.name)}, ${s.stage === 'warm' ? say('warmUp') : say('round', s.round)}`, foot: over ? say('nextMatch', Math.max(1, Math.ceil(m.left))) : m.dead > 0 ? say('nextTurn') : '' });
+    const s = m.siege!, won = over ? wonBy(m) : null, b = over ? null : breakOf(s, m); if (b) { this.board.siege(boardOf(m)!, { head: say(b.head), won: false, note: b.sum ? say('startsWith', cash(b.sum)) : say('pistolRound'), foot: [say('breakLeft', b.left), ...(b.waits ? [say('waitReady')] : this.fingers || m.me.ready ? [] : [told('readyHint')])].join('. ') }); return; }
+    this.board.siege(boardOf(m)!, { head: won ? say(won.mine ? 'victory' : 'defeat') : say(playOf(m.rules)), won: !!won?.mine, note: `${say(m.map.meta.name)}, ${s.stage === 'warm' ? say('warmUp') : say('round', s.round)}`, foot: over ? this.onward(m, 'nextMatch') : m.dead > 0 ? say('nextTurn') : '' });
   }
+  /** When the next match begins, and how one gets there sooner. */
+  private onward(m: Match, key: 'nextMatch' | 'nextRound'): string { const a = askOf(m.siege, m); return [say(key, Math.max(1, Math.ceil(m.left))), ...(a?.note ? [say(a.note)] : !a || a.done || this.fingers ? [] : [told('readyHint')])].join('. '); }
   private list(m: Match, over: boolean): void {
-    const all = rowsOf(m), won = over ? wonBy(m) : null, left = Math.max(1, Math.ceil(over ? m.left : m.dead)), by = this.fall, head = won ? (won.mine ? say(m.me.team ? 'ourWin' : 'youWin') : won.name === null ? say('theirWin') : say('nameWins', won.name)) : m.dead > 0 && by ? say(endOf(by, m.me), by.f ? nameOf(by.f) : '') : '', foot = over ? say('nextRound', left) : m.dead > 0 ? `${this.lost ? `${say('oneBack')}. ` : ''}${say('backIn', left)}` : '';
+    const all = rowsOf(m), won = over ? wonBy(m) : null, left = Math.max(1, Math.ceil(over ? m.left : m.dead)), by = this.fall, head = won ? (won.mine ? say(m.me.team ? 'ourWin' : 'youWin') : won.name === null ? say('theirWin') : say('nameWins', won.name)) : m.dead > 0 && by ? say(endOf(by, m.me), by.f ? nameOf(by.f) : '') : '', foot = over ? this.onward(m, 'nextRound') : m.dead > 0 ? `${this.lost ? `${say('oneBack')}. ` : ''}${say('backIn', left)}` : '';
     this.board.plain(all, all.map((l) => l.reduce((n, r) => n + r.kills, 0)), m.me.team ? [m.me.team, 3 - m.me.team] : [0], say(m.rules.mode === 'race' ? 'atGun' : 'kills'), { head, won: !!won?.mine, note: '', foot });
   }
   /** People that the map shows: the own side, and enemies whom anybody of it sees or who have just fired. */

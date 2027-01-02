@@ -12,14 +12,15 @@ import type { SignName } from './signs.ts';
 import { bestOf } from './stallMath.ts';
 import { say, type TextKey } from './text.ts';
 
-export interface Entry { id: number; name: string; me: boolean; bot: boolean; up: boolean; /** Null for the other side, which keeps it for itself. */ money: number | null; kills: number; assists: number; deaths: number; /** Share of the falls that a hit on the head has brought about, percent; null before the first fall. */ heads: number | null; /** Health taken from enemies in one round. */ dealt: number; stars: number; /** Milliseconds to their page and back; null for bots and for the player. */ ping: number | null; bomb: boolean; tools: boolean; /** The best gun of somebody of the own side who stands. */ gun: string | null }
+export interface Entry { id: number; name: string; me: boolean; bot: boolean; up: boolean; /** Null for the other side, which keeps it for itself, and where nothing is bought. */ money: number | null; kills: number; assists: number; deaths: number; /** Share of the falls that a hit on the head has brought about, percent; null before the first fall. */ heads: number | null; /** Health taken from enemies in one round. */ dealt: number; stars: number; /** Milliseconds to their page and back; null for bots and for the player. */ ping: number | null; bomb: boolean; tools: boolean; /** The best gun of somebody of the own side who stands. */ gun: string | null }
 export interface Table { team: number; wins: number; list: Entry[] }
 /** A round in the row of all rounds, played or still to come. `turn`: another half begins with it. */
 export interface Cell { past: Past | null; turn: boolean }
 /** Defenders above, attackers below. */
 export interface Board { tables: [Table, Table]; cells: Cell[] }
-/** Columns that are there only at times: how far away the pages of friends are. */
-export const columnsOf = (b: Board): { ping: boolean } => ({ ping: b.tables.some((t) => t.list.some((e) => e.ping !== null)) });
+/** Columns that are there only at times: how far away the pages of friends are, and money where there is any. */
+export const columnsOf = (b: Board): { ping: boolean; money: boolean } => ({ ping: b.tables.some((t) => t.list.some((e) => e.ping !== null)), money: b.tables.some((t) => t.list.some((e) => e.money !== null)) });
+export type Columns = ReturnType<typeof columnsOf>;
 /** More rounds than this do not fit into a row. */
 const ROW = 30;
 /** The two halves and the overtimes so far; of very long matches the oldest halves are left out. */
@@ -28,7 +29,7 @@ function cellsOf(past: readonly Past[], round: number, goal: number, kind: Kind)
 }
 export function boardOf(m: Match): Board | null {
   const s = m.siege; if (!s) return null; const rounds = Math.max(1, s.stage === 'ready' ? s.round - 1 : s.round), all = m.table;
-  const table = (team: number): Table => { const own = team === m.me.team; return { team, wins: s.wins[team - 1]!, list: all.filter((f) => f.team === team).map((f) => ({ id: f.id, name: f.name, me: f === m.me, bot: f.kind === 'bot', up: f.dead <= 0, money: own ? f.money : null, kills: f.kills, assists: f.assists, deaths: f.deaths, heads: f.kills > 0 ? Math.min(100, Math.round((f.heads / f.kills) * 100)) : null, dealt: Math.round(f.dealt / rounds), stars: f.stars, ping: m.ping(f), bomb: own && s.bomb.by === f, tools: own && f.tools, gun: own && f.dead <= 0 ? bestOf(m, f) : null })) }; };
+  const table = (team: number): Table => { const own = team === m.me.team; return { team, wins: s.wins[team - 1]!, list: all.filter((f) => f.team === team).map((f) => ({ id: f.id, name: f.name, me: f === m.me, bot: f.kind === 'bot', up: f.dead <= 0, money: own && s.terms.most ? f.money : null, kills: f.kills, assists: f.assists, deaths: f.deaths, heads: f.kills > 0 ? Math.min(100, Math.round((f.heads / f.kills) * 100)) : null, dealt: Math.round(f.dealt / rounds), stars: f.stars, ping: m.ping(f), bomb: own && s.bomb.by === f, tools: own && f.tools, gun: own && f.dead <= 0 ? bestOf(m, f) : null })) }; };
   return { tables: [table(DEFEND), table(ATTACK)], cells: cellsOf(s.past, s.stage === 'half' ? s.round + 1 : s.round, m.rules.goal, s.kind) };
 }
 

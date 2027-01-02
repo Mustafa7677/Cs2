@@ -8,7 +8,7 @@ import type { Fighter } from '../Game/fighter.ts';
 import type { Thing } from '../Game/loot.ts';
 import type { Match } from '../Game/match.ts';
 import { ATTACK, DEFEND, type Siege } from '../Game/siege.ts';
-import type { V3 } from '../Physics/vec.ts';
+import { v3, type V3 } from '../Physics/vec.ts';
 import type { Lane, Post, SiteId } from './ground.ts';
 import type { Zone } from './memory.ts';
 import { eta, HURRY, MEET, planOf, worthy, type Look, type Part, type Plan, type Task } from './plan.ts';
@@ -22,6 +22,8 @@ export interface Order {
   /** Nobody should hear it come. */ quiet?: boolean; /** It stays there, also when somebody far away is in view. */ hold?: boolean; /** Something lies there that it takes. */ take?: Thing; /** A throw that has been rehearsed is made there. */ task?: Task; /** Something is thrown first. */ toss?: Toss; /** Places where somebody may be. */ wary?: readonly V3[];
 }
 
+/** Where the bomb ticks from the beginning its guards keep the places that they were given for so many seconds. */
+const STAY = [14, 26] as const;
 /** With so many seconds left everybody runs from the bomb. */
 const RUN = 10;
 /** A thing on the ground is worth a way of so many HU, and so many more for everything that it is better by. */
@@ -33,7 +35,7 @@ const NEARBY = 1900;
 const flat = (a: V3, b: V3): number => Math.hypot(a.x - b.x, a.y - b.y);
 
 export class Mission {
-  private f: Fighter; private m: Match; private rng: Rng; /** What it is doing, and where. */ private duty = ''; private post: ({ p: V3 } & Look) | null = null; /** When it looks for another place to do the same. */ private until = 0; private asked = -1; private last: Order | null = null; private round = ''; private prize: Thing | null = null; private seek = 0; private bold = false; private left: string[] = [];
+  private f: Fighter; private m: Match; private rng: Rng; /** What it is doing, and where. */ private duty = ''; private post: ({ p: V3 } & Look) | null = null; /** When it looks for another place to do the same. */ private until = 0; /** So long it keeps the place that it was given. */ private stays = 0; private asked = -1; private last: Order | null = null; private round = ''; private prize: Thing | null = null; private seek = 0; private bold = false; private left: string[] = [];
   constructor(f: Fighter, m: Match, rng: Rng) { this.f = f; this.m = m; this.rng = rng; }
 
   /** What to do now; null when it may do as it likes. */
@@ -69,16 +71,19 @@ export class Mission {
     const a = plan.att, f = this.f, p = f.player.pos, mates = this.m.all.filter((x) => x !== f && x.team === f.team && x.dead <= 0), inside = mates.filter((x) => plan.siteOf(x.player.pos) === a.target).length, wait = inside < Math.min(2, mates.length) && plan.passed < a.when(f) + 5.5 && s.left > HURRY * 0.8;
     if (wait && flat(p, part.camp) < 700) return this.wait(plan, part); if (this.m.air.burns(a.place, 60)) a.elsewhere(); const lane = plan.ground.lanes[a.target].includes(part.lane) ? part.lane : null; const o = this.straight('plant', a.place, 22, true); return { ...o, to: lane ? plan.via(lane, p, a.place) : a.place, wary: a.wary };
   }
+  /** Seconds until the bomb goes off; as long as nobody may move it has all its time. */
+  private rest(s: Siege): number { return s.stage === 'ready' ? BOMB.fuse : s.left; }
   /** The bomb ticks: keep everybody away from it, and be gone when it goes off. */
   private guard(s: Siege, plan: Plan): Order {
-    if (s.left < RUN) return this.flee(s, plan); const j = s.job, b = s.bomb.p, d = flat(this.f.player.pos, b); if (j?.what === 'defuse' && plan.way(this.f) < 1500) { const toss = d > 380 && d < 1300 && plan.skill.wits > 0.3 ? { p: b, kinds: ['blast', 'fire'] as const, key: `hinder ${this.round}` } : null; return { ...this.straight('hinder', b, 90, false), ...(toss ? { toss } : {}), wary: [b] }; }
-    const veils = plan.ground.veils[s.bomb.site ?? 'A'], from = veils.length ? veils[Math.max(0, plan.bots(ATTACK).indexOf(this.f)) % veils.length]! : plan.ground.home.def; return { ...(j ? null : this.pick(420)) ?? this.view('guard', plan, [14, 26], 380, 1150, from), hold: true, wary: veils };
+    if (s.terms.laid && !this.duty) { const { player, yaw } = this.f, p = { ...player.pos }, gates = s.scene?.gates ?? [], from = gates.length ? gates[(Math.max(0, plan.bots(ATTACK).indexOf(this.f)) + s.round) % gates.length]! : null; this.duty = 'guard'; this.post = { p, ...((from && plan.outlook(p, v3(from[0], from[1], from[2]))) ?? { yaw, pitch: 0 }) }; this.until = this.m.time + this.rng.range(...STAY); this.stays = this.until; plan.taken.set(this.f, p); }
+    if (this.rest(s) < RUN) return this.flee(s, plan); const j = s.job, b = s.bomb.p, d = flat(this.f.player.pos, b); if (j?.what === 'defuse' && plan.way(this.f) < 1500) { const toss = d > 380 && d < 1300 && plan.skill.wits > 0.3 ? { p: b, kinds: ['blast', 'fire'] as const, key: `hinder ${this.round}` } : null; return { ...this.straight('hinder', b, 90, false), ...(toss ? { toss } : {}), wary: [b] }; }
+    const veils = plan.ground.veils[s.bomb.site ?? 'A'], from = veils.length ? veils[Math.max(0, plan.bots(ATTACK).indexOf(this.f)) % veils.length]! : plan.ground.home.def; return { ...(j ? null : this.pick(420)) ?? this.view('guard', plan, [14, 26], this.m.time < this.stays ? 120 : 380, 1150, from), hold: true, wary: veils };
   }
 
   // ---------------------------------------------------------------- the defenders
   private defend(s: Siege, plan: Plan): Order {
     const f = this.f, b = s.bomb, p = f.player.pos; if (b.set) {
-      const job = s.job?.what === 'defuse' ? s.job : null, own = job?.who === f, hands = job?.who ?? plan.chosen ?? f, need = job ? job.of - job.t : eta(hands === f ? plan.way(f) : plan.way(hands)) + (hands.tools ? BOMB.tools : BOMB.defuse) + 0.4; if (s.left < need || (!own && job && s.left < 3) || (!job && this.saves(s, plan))) return this.flee(s, plan);
+      const job = s.job?.what === 'defuse' ? s.job : null, own = job?.who === f, hands = job?.who ?? plan.chosen ?? f, need = job ? job.of - job.t : eta(hands === f ? plan.way(f) : plan.way(hands)) + (hands.tools ? BOMB.tools : BOMB.defuse) + 0.4; if (this.rest(s) < need || (!own && job && s.left < 3) || (!job && this.saves(s, plan))) return this.flee(s, plan);
       if (!plan.storm) return { ...this.stand('meet', plan, (q) => { const w = plan.from(q.p); return w > 420 && w < MEET - 80 ? w * 0.2 + flat(q.p, p) * 0.7 : Infinity; }, [20, 20], 500, b.p), quiet: plan.skill.wits > 0.3 && plan.way(f) < 900, wary: plan.views.map((v) => v.p) };
       const d = flat(p, b.p), o = plan.chosen === f && (!job || own) ? this.straight('defuse', b.p, 40, true) : this.view('cover', plan, [8, 14], 700, 700); return { ...o, ...(d > 420 && d < 1200 && !own && plan.skill.wits > 0.3 ? { toss: { p: b.p, kinds: (plan.chosen === f ? ['smoke', 'flash'] : ['flash']) as readonly Kind[], key: `storm ${this.round}` } } : {}), wary: plan.views.map((v) => v.p) };
     }
@@ -92,7 +97,7 @@ export class Mission {
     const now = lane !== plan.def.laneOf(this.f, zone), p = this.f.player.pos; return { ...this.stand(`${come ? 'help' : 'keep'} ${zone} ${lane ? plan.ground.lanes[zone].indexOf(lane) : 0}`, plan, (q) => (stands.includes(q) ? q[k] * 0.2 + (now ? flat(q.p, p) * 0.7 : 0) + Math.max(0, q.def + 250 - q.att) * 1.2 + (sees && !sees.has(q) ? 900 : 0) + off(q) + q.risk * 150 + (q.spot.zone === zone ? 0 : 120) + mem.grave(q.p) * 260 * wits : Infinity), come ? [12, 20] : [25, 60], come ? 200 : 60, lane ? lane.gate : plan.ground.home.att), hold: true, ...(toss ? { toss } : {}) };
   }
   /** Too little hope is left, and the gun is worth more. */
-  private saves(s: Siege, plan: Plan): boolean { if (s.final || plan.skill.wits < 0.3 || !worthy(this.f)) return false; const own = s.standing(DEFEND), foe = s.standing(ATTACK), save = own === 1 ? foe >= 3 : own === 2 && foe >= 5; if (save) plan.say(this.f, 'save', null); return save; }
+  private saves(s: Siege, plan: Plan): boolean { if (s.final || s.terms.laid || plan.skill.wits < 0.3 || !worthy(this.f)) return false; const own = s.standing(DEFEND), foe = s.standing(ATTACK), save = own === 1 ? foe >= 3 : own === 2 && foe >= 5; if (save) plan.say(this.f, 'save', null); return save; }
 
   // ---------------------------------------------------------------- throws and things
   /** A throw that has been rehearsed is due: to the place from where it goes. */

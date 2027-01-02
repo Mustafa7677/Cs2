@@ -15,7 +15,7 @@ void holes(inout vec3 alb,inout float r,inout float m,vec4 nz){ for(int i=0;i<${
 void main(){`;
 /** Farther away a dummy is a handful of pixels and needs no shadow of its own. */
 const SHADOW_AT = 1100;
-interface Item { d: Dummy; body: THREE.Mesh; base: THREE.Mesh; mat: THREE.RawShaderMaterial; still: THREE.Mesh | null; next: number; /** Places at the last two ticks. */ a: Xf; b: Xf }
+interface Item { d: Dummy; body: THREE.Mesh; base: THREE.Mesh; mat: THREE.RawShaderMaterial; still: THREE.Mesh | null; next: number; /** Places at the last two ticks. */ a: Xf; b: Xf; /** It belongs to what is played now, and it was out of sight at the last tick. */ here: boolean; out: boolean }
 
 export class DummyView {
   readonly items: Item[] = []; private g: GameRenderer; private geo: THREE.BufferGeometry[] = []; private depth: THREE.RawShaderMaterial; private still = new THREE.Group();
@@ -25,20 +25,20 @@ export class DummyView {
       const four = (): THREE.Vector4[] => Array.from({ length: HOLES }, () => new THREE.Vector4()), mat = g.mats.objectMaterial({}, { uHole: { value: four() }, uHoleD: { value: four() } }, (f) => f.replace('void main(){', HOLE_GLSL).replace('s.alb=alb;', 'holes(alb,r,m,texture(uNoise,vLp.yz*.09+vLp.xy*.05)); s.alb=alb;')), body = rawMesh(looks[d.id % looks.length]!, mat), base = rawMesh(foot[d.spot.to ? 1 : 0]!, mat); let still: THREE.Mesh | null = null;
       for (const m of [body, base]) { m.userData.cast = true; m.userData.depth = this.depth; m.frustumCulled = true; g.dynamic.add(m); }
       if (d.spot.to) { const dx = d.spot.to[0] - d.spot.x, dy = d.spot.to[1] - d.spot.y, len = Math.hypot(dx, dy), rm = g.mats.objectMaterial(); still = rawMesh(this.keep(kitGeometry(railModel(len), layer)), rm); setXf(still, new Xf(d.spot.x, d.spot.y, d.pos.z).rot(axisAngle(0, 0, 1, (Math.atan2(dy, dx) * 180) / Math.PI))); g.lightObject(rm, d.spot.x + dx / 2, d.spot.y + dy / 2, d.pos.z + 12); still.frustumCulled = true; this.still.add(still); }
-      this.items.push({ d, body, base, mat, still, next: 0, a: d.xf.clone(), b: d.xf.clone() });
+      this.items.push({ d, body, base, mat, still, next: 0, a: d.xf.clone(), b: d.xf.clone(), here: true, out: false });
     }
     this.still.matrixAutoUpdate = false; g.scene.add(this.still);
   }
   private keep(x: THREE.BufferGeometry): THREE.BufferGeometry { this.geo.push(x); return x; }
-  /** They stand in the town only while somebody practises. */
-  show(yes: boolean): void { this.still.visible = yes; for (const i of this.items) i.body.visible = i.base.visible = yes; }
-  /** After every tick. */
-  tick(): void { for (const i of this.items) { i.a.copy(i.b); i.b.copy(i.d.xf); } }
+  /** Only these stand in the town from now on. */
+  show(now: readonly Dummy[]): void { for (const i of this.items) { i.here = now.includes(i.d); i.out = true; if (i.still) i.still.visible = i.here; this.see(i); } }
+  private see(i: Item): boolean { return (i.body.visible = i.base.visible = i.here && !i.d.away); }
+  /** After every tick. Whoever comes back stands at the new place at once. */
+  tick(): void { for (const i of this.items) { i.a.copy(i.b); i.b.copy(i.d.xf); if (i.out) i.a.copy(i.b); i.out = !!i.d.away; } }
   /** `alpha` is the place of the picture between the last two ticks. */
   update(cam: { x: number; y: number; z: number }, alpha = 1): void {
-    if (!this.still.visible) return;
-    for (const { d, body, base, mat, a, b } of this.items) {
-      BODY.lerp(a, b, alpha); setXf(body, BODY); const far = Math.hypot(BODY.x - cam.x, BODY.y - cam.y), yaw = d.spot.to ? (Math.atan2(d.spot.to[1] - d.spot.y, d.spot.to[0] - d.spot.x) * 180) / Math.PI : d.yaw; setXf(base, FOOT.pos(BODY.x, BODY.y, BODY.z).rot(axisAngle(0, 0, 1, yaw))); body.userData.cast = base.userData.cast = far < SHADOW_AT;
+    for (const i of this.items) {
+      if (!this.see(i)) continue; const { d, body, base, mat, a, b } = i; BODY.lerp(a, b, alpha); setXf(body, BODY); const far = Math.hypot(BODY.x - cam.x, BODY.y - cam.y), yaw = d.spot.to ? (Math.atan2(d.spot.to[1] - d.spot.y, d.spot.to[0] - d.spot.x) * 180) / Math.PI : d.yaw; setXf(base, FOOT.pos(BODY.x, BODY.y, BODY.z).rot(axisAngle(0, 0, 1, yaw))); body.userData.cast = base.userData.cast = far < SHADOW_AT;
       const c = BODY.point(0, 0, 44, MID); this.g.lightObject(mat, c[0]!, c[1]!, c[2]! + 4);
     }
   }

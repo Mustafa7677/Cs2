@@ -1,5 +1,5 @@
 /** What is seen while a town is fetched and made ready: its picture over the whole screen, how it is played and by whom, something worth knowing, and a wall that is built from the left to the right. */
-import { kindFor, type Play } from '../Client/settings.ts';
+import { trades, type Play } from '../Client/settings.ts';
 import { MAPS } from '../Maps/registry.ts';
 import { brand } from './bricks.ts';
 import { calm, el, put } from './dom.ts';
@@ -16,7 +16,7 @@ export class Loading {
   constructor() { this.root.hidden = true; this.what.setAttribute('role', 'status'); this.root.append(this.view, brand(), el('div', 'ahead', el('div', 'where', this.town, this.mode), this.cast), this.tip, el('div', 'built', this.what, this.share, el('div', 'wall', this.wall))); }
   /** Covers everything. `what`: null when one only comes to the first page. `sides`: the names of those who will play, the own side first; only one list where everybody fights alone. */
   show(town: string, what: Play | null, sides: readonly (readonly string[])[] = []): void {
-    clearTimeout(this.gone); this.root.classList.remove('fades'); this.root.hidden = false; put(this.town, say(MAPS[town]!.meta.name)); put(this.mode, what ? say(what) : ''); const all = what && !kindFor(what) ? TIPS : [...TIPS, ...SIEGE]; put(this.tip, say(all[this.n++ % all.length]!));
+    clearTimeout(this.gone); this.root.classList.remove('fades'); this.root.hidden = false; put(this.town, say(MAPS[town]!.meta.name)); put(this.mode, what ? say(what) : ''); const all = what && !trades(what) ? TIPS : [...TIPS, ...SIEGE]; put(this.tip, say(all[this.n++ % all.length]!));
     this.cast.replaceChildren(...sides.filter((l) => l.length).map((l, i, all) => el('section', '', el('h3', '', say(all.length < 2 ? 'players' : i ? 'rivals' : 'ourSide')), el('ul', '', ...l.map((n) => el('li', '', n))))));
     if (this.view.dataset.town !== town) { this.view.dataset.town = town; this.view.replaceChildren(picture(town)); }
   }

@@ -41,6 +41,8 @@ export class LootView {
       if (!l.still) this.g.lightObject(l.mat, X.x, X.y, X.z + 8); l.still = age >= DOWN;
     }
   }
+  /** Until the next picture in which they are asked for. */
+  hide(): void { for (const l of this.shown.values()) { l.mesh.visible = false; l.k = 0; } }
   private trial: THREE.Mesh[] = [];
   /** Puts one of them before the eyes: all of them are drawn by the same program. */
   rehearse(cam: V3 & { yaw: number }): void { const mat = this.g.mats.objectMaterial(), m = rawMesh(this.shape('kit').geo, mat); setXf(m, X.pos(cam.x + Math.cos(cam.yaw * DEG) * 80, cam.y + Math.sin(cam.yaw * DEG) * 80, cam.z).rot([0, 0, 0, 1])); m.userData.cast = true; m.userData.depth = this.depth; this.g.dynamic.add(m); this.trial.push(m); }

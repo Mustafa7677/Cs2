@@ -12,7 +12,9 @@
     "end": { "value": 40, "unit": "xp", "source": "own", "confidence": "DESIGN", "note": "For playing a match to its end, and as much again per ten minutes." },
     "win": { "value": 80, "unit": "xp", "source": "own", "confidence": "DESIGN" },
     "task": { "value": 200, "unit": "xp", "source": "own", "confidence": "DESIGN" },
-    "day": { "value": 300, "unit": "xp", "source": "own", "confidence": "DESIGN", "note": "When all three tasks of a day are done." }
+    "day": { "value": 300, "unit": "xp", "source": "own", "confidence": "DESIGN", "note": "When all three tasks of a day are done." },
+    "trial": { "value": 10, "unit": "xp", "source": "own", "confidence": "DESIGN", "note": "For an exercise for the aim that reaches at least bronze. It takes half a minute, so a match still brings more." },
+    "grade": { "value": [40, 80, 160], "unit": "xp", "source": "own", "confidence": "DESIGN", "note": "Once, for bronze, silver and gold in each exercise." }
   },
   "strength": { "value": [0.6, 0.85, 1, 1.25], "unit": "", "source": "own", "confidence": "DESIGN", "note": "What is earned against bots of each strength, as a share." },
   "level": {
@@ -58,6 +60,7 @@
     { "id": "race", "deed": "races", "steps": [1, 10, 50], "name": { "kk": "Бәйге аты", "ru": "Скакун байги", "en": "Racehorse" }, "line": { "kk": "Қару жарысын {0} рет жеңу", "ru": "Победить в гонке вооружений: {0}", "en": "Win the arms race {0} times" } },
     { "id": "road", "count": "towns", "steps": [2, 4, 6], "name": { "kk": "Жібек жолы", "ru": "Шёлковый путь", "en": "Silk Road" }, "line": { "kk": "{0} қалада матч жеңу", "ru": "Победить в разных городах: {0}", "en": "Win a match in {0} towns" } },
     { "id": "row", "count": "streak", "steps": [5, 10, 20], "name": { "kk": "Тоқтаусыз", "ru": "Без остановки", "en": "Unstoppable" }, "line": { "kk": "Құламай {0} қарсыласты қатар құлату", "ru": "Свалить подряд, не падая: {0}", "en": "Bring down {0} in a row without falling" } },
+    { "id": "trials", "count": "trials", "steps": [4, 10, 16], "name": { "kk": "Алтын қабақ", "ru": "Золотая тыква", "en": "Golden gourd" }, "line": { "kk": "Көздеу сынақтарынан {0} белгі жинау: қола бір, күміс екі, алтын үш", "ru": "Собрать в испытаниях знаков: {0}. Бронза это один, серебро два, золото три", "en": "Collect {0} marks in the aim trials: bronze is one, silver two, gold three" } },
     { "id": "diligent", "deed": "tasks", "steps": [6, 45, 200], "name": { "kk": "Еңбекқор", "ru": "Трудяга", "en": "Diligent" }, "line": { "kk": "{0} күнделікті тапсырма орындау", "ru": "Выполнить заданий дня: {0}", "en": "Complete {0} daily tasks" } }
   ],
   "tasks": [
@@ -81,6 +84,7 @@
       { "id": "plants", "deed": "plants", "of": 2, "line": { "kk": "Бомбаны {0} рет қойыңыз", "ru": "Установите бомбу: {0}", "en": "Plant the bomb {0} times" } },
       { "id": "matches", "deed": "matches", "of": 2, "line": { "kk": "{0} матчты соңына дейін ойнаңыз", "ru": "Доиграйте матчей до конца: {0}", "en": "Play {0} matches to the end" } },
       { "id": "stars", "deed": "stars", "of": 2, "line": { "kk": "{0} рет раундтың үздігі болыңыз", "ru": "Станьте лучшим в раунде: {0}", "en": "Be the best of a round {0} times" } },
+      { "id": "trials", "deed": "trials", "of": 3, "line": { "kk": "{0} көздеу сынағынан белгі алыңыз", "ru": "Получите знак в испытаниях: {0}", "en": "Earn a mark in {0} aim trials" } },
       { "id": "wins", "deed": "wins", "of": 1, "line": { "kk": "{0} матч жеңіңіз", "ru": "Выиграйте матчей: {0}", "en": "Win {0} matches" } }
     ]
   ],

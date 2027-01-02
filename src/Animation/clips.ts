@@ -127,4 +127,21 @@ export function guardClip(way: 'long' | 'short' | 'blade', left: boolean, n: num
   const v = way === 'long' ? [[-4, 3, -14, -20, 40, 35], [-3, 2, -11, 10, 30, 25]] : way === 'short' ? [[-10, 2, -13, 0, 38, 24], [-9, 2.5, -12, 4, 34, 20]] : [[-4, 1.5, -9, 0, 10, 12], [-4, 1.5, -9, 0, 10, 12]], [x, y, z, a, b, c] = v[n % 2] as [number, number, number, number, number, number];
   return clip(4.7, { gun: [k(0, x, y, z, a, b, c), k(0.5, x, y, z + 0.55, a, b - 1.8, c + 0.8), k(1, x, y, z, a, b, c)], lh: [{ t: 0, at: left ? 'fore' : 'low' }] });
 }
+/** The ways in which somebody stands at rest; what follows begins and ends there. */
+const LIFTS = { long: [4, -10, 12.5, 0, -46, -58], short: [-6, -8, 17, 0, -80, 0], blade: [4, -6, 17, 0, -70, 0] } as const;
+/** Whoever has won lifts the weapon over the head, three times, with the other fist beside it. */
+export function cheerClip(way: 'long' | 'short' | 'blade'): Clip {
+  const [x, y, z, a, b, c] = LIFTS[way], up = (t: number, d: number): Key => k(t, x, y, z + d, a, b, c), fist = (t: number, d: number): HandKey => ({ t, at: 'high', v: [0, 0, d, 0, 0, 0] });
+  return clip(4.4, { gun: [k(0), up(0.13, 2.5), up(0.2, -1.5), up(0.27, 2.5), up(0.34, -1.5), up(0.41, 2.5), up(0.5, 1), { ...up(0.8, 0.6), s: true }, k(0.94, -2, 1, -7, -6, 22, 18), k(1, -4, 2, -11, -4, 32, 26)], lh: [{ t: 0, at: 'low' }, { t: 0.03, at: 'low' }, fist(0.15, 2), fist(0.22, -2), fist(0.29, 2), fist(0.36, -2), fist(0.43, 2), fist(0.52, 0), fist(0.78, 0), { t: 0.92, at: 'low' }, { t: 1, at: 'low' }], ev: [[0.02, 'cloth'], [0.12, 'rattle'], [0.86, 'cloth']] });
+}
+/** The others raise a fist, the weapon stays low. `n`: each in their own time. */
+export function fistClip(way: 'long' | 'short' | 'blade', n: number): Clip {
+  const g = guardClip(way, false, n).gun[0]!.v, still = (t: number): Key => ({ t, v: [g[0], g[1], g[2], g[3], g[4], g[5]] }), fist = (t: number, d: number): HandKey => ({ t, at: 'high', v: [0, 0, d, 0, 0, 0] });
+  return clip(3.4 + (n % 3) * 0.3, { gun: [still(0), still(1)], lh: [{ t: 0, at: 'low' }, { t: 0.04, at: 'low' }, fist(0.2, 2.5), fist(0.3, -2), fist(0.4, 2.5), fist(0.5, -1), fist(0.68, 0), { t: 0.88, at: 'low' }, { t: 1, at: 'low' }], ev: [[0.05, 'cloth']] });
+}
+/** Or they lay a hand on the breast, as one thanks at home. */
+export function heartClip(way: 'long' | 'short' | 'blade', n: number): Clip {
+  const g = guardClip(way, false, n).gun[0]!.v, still = (t: number): Key => ({ t, v: [g[0], g[1], g[2], g[3], g[4], g[5]] });
+  return clip(3.6, { gun: [still(0), still(1)], lh: [{ t: 0, at: 'low' }, { t: 0.03, at: 'low' }, { t: 0.2, at: 'heart' }, { t: 0.78, at: 'heart' }, { t: 0.95, at: 'low' }, { t: 1, at: 'low' }], ev: [[0.05, 'cloth']] });
+}
 export const idleClip = (left: boolean): Clip => clip(1, { lh: [{ t: 0, at: left ? 'fore' : 'low' }] });

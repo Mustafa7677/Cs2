@@ -20,6 +20,19 @@
     "seats": { "value": 4, "unit": "", "source": "own", "confidence": "DESIGN" },
     "lone": { "value": true, "unit": "", "source": "own", "confidence": "DESIGN", "note": "One site is out of use; which one stays depends on the town, see sites." }
   },
+  "retake": {
+    "goal": { "value": 8, "unit": "rounds", "source": "own", "confidence": "DESIGN", "note": "A round takes less than a minute, 15 of them at most." },
+    "overtimes": { "value": 0, "unit": "", "source": "own", "confidence": "DESIGN" },
+    "ready": { "value": 4, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "Long enough to see where one stands and where the bomb is." },
+    "shown": { "value": 6, "unit": "s", "source": "own", "confidence": "DESIGN" },
+    "half": { "value": 8, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "Nobody has to buy anything for what comes next." },
+    "open": { "value": 0, "unit": "s", "source": "own", "confidence": "DESIGN", "note": "There is no money and no stall: everybody gets their weapons." },
+    "start": { "value": 0, "unit": "$", "source": "own", "confidence": "DESIGN" },
+    "last": { "value": 0, "unit": "$", "source": "own", "confidence": "DESIGN" },
+    "most": { "value": 0, "unit": "$", "source": "own", "confidence": "DESIGN" },
+    "seats": { "value": 7, "unit": "", "source": "own", "confidence": "DESIGN", "note": "Three keep the bomb, four come: whoever waits for somebody has the better of it." },
+    "laid": { "value": true, "unit": "", "source": "own", "confidence": "DESIGN", "note": "The bomb ticks from the beginning; see retake.json for the places." }
+  },
   "sites": {
     "sarai": { "value": "A", "unit": "", "source": "own", "confidence": "MEASURED", "note": "Rounds of two bots against two, 200 for each site of each town: attackers win 50 % here and 41 % at B." },
     "otyrar": { "value": "B", "unit": "", "source": "own", "confidence": "MEASURED", "note": "50 %, at A 45 %." },

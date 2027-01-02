@@ -62,7 +62,7 @@ export const RANK_PICTURES = RANK_MARKS.length;
 export const rankMark = (index: number | null): string => (index === null ? shield(STONE, 33, 21, 0) : (RANK_MARKS[index] ?? RANK_MARKS[0]!)());
 
 /** What each medal shows. */
-const MEDAL_SIGNS: Readonly<Record<string, SignName>> = { fighter: 'skull', aim: 'head', victor: 'cup', star: 'star', ace: 'dice', alone: 'shield', herald: 'bomb', calm: 'pliers', blade: 'dagger', blast: 'blast', eagle: 'scope', pocket: 'pistol', walls: 'wall', race: 'steps', road: 'globe', row: 'flame', diligent: 'check' };
+const MEDAL_SIGNS: Readonly<Record<string, SignName>> = { fighter: 'skull', aim: 'head', victor: 'cup', star: 'star', ace: 'dice', alone: 'shield', herald: 'bomb', calm: 'pliers', blade: 'dagger', blast: 'blast', eagle: 'scope', pocket: 'pistol', walls: 'wall', race: 'steps', road: 'globe', row: 'flame', trials: 'target', diligent: 'check' };
 /** A sun whose rays are its rim, and a sign in it. */
 function sunMark([l, m, d, k]: Shades, name: SignName, ink: string, y: number): string {
   return around(24, (a) => { const s = 0.105, q = (b: number, r: number): string => `${n(32 + Math.cos(b) * r)} ${n(y + Math.sin(b) * r)}`; return path(Math.cos(a) < 0 ? l : m, `M${q(a - s, 24)}L${q(a, 30)} ${q(a + s, 24)}z`); }) + disc(32, y, 26, l, d) + disc(32, y, 22.500, k, k) + disc(32, y, 21.300, '#1b222a', '#141a21') + `<g transform="translate(18.500 ${n(y - 13.500)}) scale(1.125)" fill="${ink}" color="${ink}">${inner(name)}</g>`;

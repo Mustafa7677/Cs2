@@ -1,5 +1,6 @@
 /** The career of whoever plays here. The browser keeps it, and matches write into it as they go on. */
-import { careerOf, dayOf, dressable, finishesOf, Ledger, newCareer, today, wearOf, type Career, type News, type Result } from '../Game/career.ts';
+import { careerOf, dayOf, dressable, finishesOf, Ledger, newCareer, today, Trials, wearOf, type Career, type News, type Prize, type Result } from '../Game/career.ts';
+import { Drill } from '../Game/drill.ts';
 import { Match } from '../Game/match.ts';
 import type { GameEvent, Session } from '../Game/session.ts';
 import type { Wears } from '../Weapons/arms.ts';
@@ -8,7 +9,7 @@ import { WEAPONS } from '../Weapons/defs.ts';
 type Box = () => Pick<Storage, 'getItem' | 'setItem'>;
 
 export class Chronicle {
-  career: Career; private box: Box; private key = 'qamal.career'; private now: () => Date; private ledger: Ledger | null = null; private match: Match | null = null; /** What has not been told yet. */ private news: News[] = [];
+  career: Career; private box: Box; private key = 'qamal.career'; private now: () => Date; private ledger: Ledger | null = null; private match: Match | null = null; private drill: Drill | null = null; /** What the exercise has brought that is over now. */ prize: Prize | null = null; /** The player aims with a finger. */ finger = false; /** What has not been told yet. */ private news: News[] = [];
   constructor(box: Box, now = (): Date => new Date()) { this.box = box; this.now = now; this.career = this.stored() ?? newCareer(); today(this.career, this.day()); }
   private day = (): string => dayOf(this.now());
   /** Nothing where nothing is stored, or where a page may not store anything. */
@@ -19,12 +20,14 @@ export class Chronicle {
   private renew(): void { if (this.ledger && !this.ledger.closed) return; this.career = this.stored() ?? this.career; today(this.career, this.day()); }
 
   /** What is played from now on. Whatever was played before just ends here: only `leave` tells that the player has gone away from it. */
-  begin(s: Session): void { this.save(); this.match = s instanceof Match ? s : null; this.open(); }
+  begin(s: Session): void { this.save(); this.match = s instanceof Match ? s : null; this.drill = s instanceof Drill ? s : null; this.prize = null; this.open(); }
   private open(): void { this.ledger = null; this.renew(); if (this.match) this.ledger = new Ledger(this.career, this.match, this.day); }
   on(e: GameEvent): void {
-    const l = this.ledger; if (!l) return; if (e.type === 'restart') { if (e.anew) { this.save(); this.open(); } return; }
+    const l = this.ledger; if (this.drill) { this.tried(this.drill, e); return; } if (!l) return; if (e.type === 'restart') { if (e.anew) { this.save(); this.open(); } return; }
     l.on(e); if (l.news.length) { this.news.push(...l.news.splice(0)); this.career.fresh = true; } if ((e.type === 'siege' && e.stage === 'over') || e.type === 'round') this.save();
   }
+  /** An exercise is over, or begins anew. */
+  private tried(d: Drill, e: GameEvent): void { if (e.type === 'restart') this.prize = null; if (e.type !== 'drill' || e.what !== 'over' || !d.result) return; this.renew(); const b = new Trials(this.career, this.day); this.prize = b.score(d.result, this.finger); if (b.news.length) { this.news.push(...b.news); this.career.fresh = true; } if (b.dirty) this.save(true); }
   /** Whoever leaves now has lost the match. */
   get risk(): boolean { return this.ledger?.risk ?? false; }
   /** What the match has brought, once it is over. */

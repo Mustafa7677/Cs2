@@ -82,7 +82,7 @@ describe('the rank', () => {
   it('is known only after some matches with the bomb', () => {
     const c = newCareer(); expect(rankOf(c)).toBeNull(); for (let i = 0; i < PLACING; i++) { expect(rankOf(c)).toBeNull(); const x = start({ mode: 'bomb', bots: 9, goal: 6 }, c); finish(x, i > 0); } expect(rankOf(c)).not.toBeNull(); expect(c.placed).toBe(PLACING);
   });
-  it('does not change in other modes, nor in the light match', () => { const c = newCareer(), was = c.rating; finish(start({}, c), true); finish(start({ mode: 'teams' }, c), false); finish(start({ mode: 'bomb', kind: 'light', bots: 9, goal: 8 }, c), true); expect(c.rating).toBe(was); expect(c.placed).toBe(0); });
+  it('does not change in other modes, nor in the light match, nor where a site is taken back', () => { const c = newCareer(), was = c.rating; finish(start({}, c), true); finish(start({ mode: 'teams' }, c), false); finish(start({ mode: 'bomb', kind: 'light', bots: 9, goal: 8 }, c), true); finish(start({ mode: 'bomb', kind: 'retake', bots: 6, goal: 8 }, c), true); expect(c.rating).toBe(was); expect(c.placed).toBe(0); });
   it('rises with a win and falls with a loss, more when nobody expected it', () => {
     expect(swing(1000, 1350, true, 13)).toBeGreaterThan(0); expect(swing(1000, 1350, false, 13)).toBeLessThan(0); expect(swing(1000, 2000, true, 13)).toBeGreaterThan(swing(1000, 450, true, 13)); expect(swing(1000, 450, false, 13)).toBeLessThan(swing(1000, 2000, false, 13)); expect(swing(1000, 1350, true, 13)).toBeGreaterThan(swing(1000, 1350, true, 6));
   });

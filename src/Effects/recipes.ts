@@ -3,7 +3,7 @@ import type { Rng } from '../Engine/random.ts';
 import type { Spring } from '../Maps/types.ts';
 import type { RGB } from '../Models/meshKit.ts';
 import { surfaceName, type SurfaceName } from '../Physics/surfaces.ts';
-import { cross, dot, norm, v3, type V3 } from '../Physics/vec.ts';
+import { cross, dot, forwardVec, norm, v3, type V3 } from '../Physics/vec.ts';
 import { MARK } from './marks.ts';
 import { GRAVITY, KIND, type Grain } from './particles.ts';
 
@@ -54,6 +54,13 @@ export function hitDust(surface: number, p: V3, n: V3, dir: V3, light: RGB, r: R
   for (let i = some(q.chips); i > 0; i--) add({ kind: KIND.CHIP, p: at, v: away(around(out, 0.85, r), r.range(50, 210)), size: r.range(0.16, 0.5) * (0.6 + q.size * 0.4), life: r.range(0.7, 1.8), color: times(q.bits, light, r.range(0.7, 1.15)), alpha: 1, gravity: 1, drag: 0.6, spin: r.range(-18, 18), rise: 0, floor });
   for (let i = some(q.sparks); i > 0; i--) add({ kind: KIND.STREAK, p: at, v: away(around(back, 0.7, r), r.range(160, 620)), size: r.range(0.07, 0.15), life: r.range(0.12, 0.4), color: times([1, 0.62, 0.26], [1, 1, 1], r.range(9, 26)), alpha: 0, gravity: 0.8, drag: 2, trail: 0.024, rise: 0 });
   if (q.sparks > 5) add({ kind: KIND.GLOW, p: at, size: 3.2, grow: 10, life: 0.07, color: [9, 5.6, 2.6], alpha: 0, rise: 0 });
+}
+
+/** Bits of gold, red, turquoise and white. */
+const BITS: readonly RGB[] = [[1.7, 1.05, 0.2], [1.7, 1.05, 0.2], [1, 0.1, 0.08], [0.1, 0.72, 0.85], [1.05, 1, 0.9]];
+/** What is thrown over winners, as sweets and coins are at a feast: it turns while it sinks. They stand around `at` with their backs to the way `way`; it falls as far as `wide` to both sides, from a height between `low` and the top of the picture. */
+export function shashu(at: V3, way: number, wide: number, low: number, n: number, light: RGB, r: Rng, add: Add): void {
+  const d = forwardVec(0, way); for (let i = Math.round(n); i > 0; i--) { const s = r.range(-wide, wide), a = r.range(-70, 75); add({ kind: KIND.CHIP, p: v3(at.x + d.y * s + d.x * a, at.y - d.x * s + d.y * a, at.z + r.range(low, 150)), v: v3(r.range(-13, 13), r.range(-13, 13), r.range(-34, -18)), size: r.range(0.42, 0.95), life: r.range(4.5, 7.5), color: times(BITS[Math.floor(r.next() * BITS.length)]!, light, r.range(0.75, 1.25)), alpha: 1, gravity: 0.034, drag: 1.1, spin: r.range(-7, 7), rise: 0, floor: at.z }); }
 }
 
 /** A bullet rings a helmet: sparks fly back from it, and for a moment it shines like a star. */

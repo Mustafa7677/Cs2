@@ -124,9 +124,9 @@ export class Online extends Match {
   override ping(f: Fighter): number | null { const o = this.folk.get(f.id), p = o && !o.bot ? this.peers.get(o.by) : undefined; return p?.here && p.ping !== null ? Math.round(p.ping) : null; }
   override belongings(f: Fighter): readonly Carried[] { const l = f.kind === 'far' ? this.packs.get(f.id) : undefined; return l ? kitted(l).items : super.belongings(f); }
   /** Bots make room, but where only people are there is no place for one more. Without bots an empty side comes first, if nobody else is about to take it. */
-  private seat(): number { const want = (this.side ||= this.lighter()), n = (t: number): number => this.people.filter((f) => f.team === t && !this.bot(f)).length; return n(want) >= seatsOf(this.rules) || (this.bare && n(want) && !n(3 - want) && !this.meant(3 - want)) ? 3 - want : want; }
+  private seat(): number { const want = (this.side ||= this.lighter()), n = (t: number): number => this.people.filter((f) => f.team === t && !this.bot(f)).length; return n(want) >= seatsOf(this.rules, want) || (this.bare && n(want) && !n(3 - want) && !this.meant(3 - want)) ? 3 - want : want; }
   /** Nobody else can come in with the bomb: people have taken all the places. */
-  get full(): boolean { return this.absent && !!this.siege && [1, 2].every((t) => this.people.filter((f) => f.team === t && !this.bot(f)).length >= seatsOf(this.rules)); }
+  get full(): boolean { return this.absent && !!this.siege && [1, 2].every((t) => this.people.filter((f) => f.team === t && !this.bot(f)).length >= seatsOf(this.rules, t)); }
   /** Where fewer of the others are or would like to be. */
   private lighter(): number { const n = [0, 0]; for (const p of this.peers.values()) if (p.here && p.last.side) n[p.last.side - 1]!++; return n[1]! < n[0]! ? 2 : 1; }
   leave(): void { this.release().leave(); }
@@ -230,8 +230,8 @@ export class Online extends Match {
   private obey(p: Peer, n: News): void {
     if (!n.term) { if (this.boss === p.label) this.boss = null; return; } const mine = this.term || this.bossTerm, who = this.term ? this.link.me : this.boss ?? '\uffff'; if (this.boss !== p.label && (n.term < mine || (n.term === mine && p.label > who))) return; if (this.term) this.resign(p.label); this.boss = p.label; this.bossTerm = n.term;
     const k = n.keeper; if (!k) return; this.abroad = k.map === this.map.meta.id ? null : k.map; if (this.abroad) return; this.rules = { ...k.rules }; this.told = k.past; const first = !this.round, x = n.siege; if (first) this.arrange(); const s = this.siege;
-    if (n.round !== this.round) { this.round = n.round; if (first) this.arena.mend(); else { if (s && x) { const part = partOf(x.round, this.rules.goal, s.kind); s.settle(x); if ((x.turns - s.turns) % 2) { turn(this.me); this.side = 3 - this.side; } if (x.match === s.match && part.n !== s.part.n) this.anew(startOf(part, this.terms)); } this.renew(!s || !x || x.match !== s.match); } if (s && x) { s.follow(x, this.carrier(x.by), first); if (!first && !s.open) this.me.dead = Infinity; } } else if (s && x) s.follow(x, this.carrier(x.by));
-    if (k.over && this.phase !== 'end') { this.phase = 'end'; this.winner = k.winner < 0 ? -k.winner : this.all.find((f) => f.id === k.winner) ?? null; this.emit({ type: 'round', phase: 'end' }); } if (this.phase === 'end') this.left = k.left;
+    if (n.round !== this.round) { this.round = n.round; if (first) this.arena.mend(); else { if (s && x) { const part = partOf(x.round, this.rules.goal, s.kind); s.settle(x); if ((x.turns - s.turns) % 2) { turn(this.me); this.side = 3 - this.side; } if (x.match === s.match && part.n !== s.part.n) this.anew(startOf(part, this.terms)); } if (s && x) s.coming = [x.match, x.round]; this.renew(!s || !x || x.match !== s.match); } if (s && x) { s.follow(x, this.carrier(x.by), first); if (!first && !s.open) this.me.dead = Infinity; } } else if (s && x) s.follow(x, this.carrier(x.by));
+    if (k.over && this.phase !== 'end') { this.phase = 'end'; this.left = k.left; this.unsay(); this.winner = k.winner < 0 ? -k.winner : this.all.find((f) => f.id === k.winner) ?? null; this.emit({ type: 'round', phase: 'end' }); } if (this.phase === 'end') this.left = k.left;
   }
   private carrier(id: number): Fighter | null { return id ? this.all.find((f) => f.id === id) ?? null : null; }
   private lose(who: string): void { this.peers.delete(who); for (const o of [...this.folk.values()]) if (o.by === who && !o.bot) this.out(o); if (this.boss === who) this.boss = null; }

@@ -54,6 +54,8 @@ export class AirView {
   private get air(): Airborne { return this.stage.game.air; }
   /** Call for every picture: `alpha` is its place between the last two ticks, `dt` the time since the last one. */
   update(cam: V3, alpha: number, dt: number): void { this.shells(cam, alpha, dt); this.clouds(cam); }
+  /** Until the next picture in which they are asked for. */
+  hide(): void { for (const f of this.flying.values()) f.mesh.visible = false; for (const h of this.hanging.values()) h.mesh.visible = false; }
   /** Where the bottles that fly burn, as they were drawn last. */
   get rags(): { p: V3; k: number }[] { const l: { p: V3; k: number }[] = []; for (const [s, f] of this.flying) if (s.w.id === 'molotov') { const m = f.mesh.matrixWorld.elements; l.push({ p: v3(m[12], m[13], m[14]), k: 2.2 * Math.hypot(m[0]!, m[1]!, m[2]!) }); } return l; }
   /** How much of the light of a place comes to the eye. */
@@ -64,7 +66,7 @@ export class AirView {
   private shells(cam: V3, alpha: number, dt: number): void {
     const now = this.air.shells; for (const [s, f] of this.flying) if (!now.includes(s)) { f.mesh.visible = false; this.flying.delete(s); this.idle.push(f); }
     for (const s of now) {
-      let f = this.flying.get(s); if (!f) { f = this.idle.pop(); if (!f) { const mat = this.g.mats.objectMaterial(); f = { mesh: rawMesh(this.shape(s.w.id), mat), mat, turn: 0, way: 0 }; this.g.scene.add(f.mesh); } f.mesh.geometry = this.shape(s.w.id); f.mesh.visible = true; f.turn = s.n * 77; f.way = s.n * 137; this.flying.set(s, f); }
+      let f = this.flying.get(s); if (f) f.mesh.visible = true; if (!f) { f = this.idle.pop(); if (!f) { const mat = this.g.mats.objectMaterial(); f = { mesh: rawMesh(this.shape(s.w.id), mat), mat, turn: 0, way: 0 }; this.g.scene.add(f.mesh); } f.mesh.geometry = this.shape(s.w.id); f.mesh.visible = true; f.turn = s.n * 77; f.way = s.n * 137; this.flying.set(s, f); }
       const { pos: b, vel: v, still } = s.body, x = lerp(s.was.x, b.x, alpha), y = lerp(s.was.y, b.y, alpha), z = lerp(s.was.z, b.z, alpha), fast = Math.hypot(v.x, v.y, v.z), lying = Math.round((f.turn - 90) / 180) * 180 + 90;
       if (still || fast < 40) f.turn += (lying - f.turn) * damp(14, dt); else { f.turn += fast * TUMBLE * dt; if (Math.hypot(v.x, v.y) > 30) f.way = (Math.atan2(v.y, v.x) * 180) / Math.PI + 90; }
       setXf(f.mesh, W.mul(P.pos(x, y, z - (still ? 0.7 : 0)).rot(axisAngle(0, 0, 1, f.way)), Q.pos(0, 0, 0).rot(axisAngle(1, 0, 0, f.turn))), clamp(Math.hypot(x - cam.x, y - cam.y, z - cam.z) / SMALL, 1, LARGEST)); this.g.lightObject(f.mat, x, y, z + 6);
@@ -75,7 +77,7 @@ export class AirView {
   private clouds(cam: V3): void {
     const now = this.air.clouds; for (const [c, h] of this.hanging) if (!now.includes(c)) { this.take(h); this.hanging.delete(c); }
     // the farthest is drawn first
-    const far = (c: Cloud): number => Math.hypot(c.pos.x - cam.x, c.pos.y - cam.y, c.pos.z - cam.z); [...now].sort((a, b) => far(b) - far(a)).forEach((c, i) => { let h = this.hanging.get(c); if (!h) this.hanging.set(c, (h = this.hang(c))); h.mesh.renderOrder = 7 + i / 100; if (h.revision !== c.revision) { h.revision = c.revision; thicken(c, h.data); h.vol.needsUpdate = true; } });
+    const far = (c: Cloud): number => Math.hypot(c.pos.x - cam.x, c.pos.y - cam.y, c.pos.z - cam.z); [...now].sort((a, b) => far(b) - far(a)).forEach((c, i) => { let h = this.hanging.get(c); if (!h) this.hanging.set(c, (h = this.hang(c))); h.mesh.visible = true; h.mesh.renderOrder = 7 + i / 100; if (h.revision !== c.revision) { h.revision = c.revision; thicken(c, h.data); h.vol.needsUpdate = true; } });
   }
   private hang(c: Cloud): Hanging {
     const { world } = this.stage.game, data = hazeOf(c, this.sun, (p) => world.visible(p, ma(p, this.sun, 3000))), vol = this.volume(data, c.nx, c.ny, c.nz), S = LOB.cell, e = this.g.irradiance(c.pos.x, c.pos.y, c.pos.z + 60), sky = (up: number): THREE.Vector3 => new THREE.Vector3(...[0, 4, 8].map((i) => Math.max(0.02, ((e[i]! + e[i + 3]! * up) / Math.PI) * 0.86)));

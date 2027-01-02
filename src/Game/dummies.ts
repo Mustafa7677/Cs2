@@ -18,7 +18,7 @@ export type DummyEvent = { type: 'thud'; id: number; p: V3; speed: number } | { 
 export interface Dummy extends Shootable {
   spot: DummySpot; pos: V3; yaw: number; hp: number; state: 'up' | 'falling' | 'down' | 'rising'; /** Seconds in this state. */ t: number;
   /** Lean of the post as a vector on the ground: where the top goes and how far, radians. */ lean: [number, number]; leanV: [number, number];
-  /** Angle at which it meets the ground or a wall; negative until it has been looked up. */ limit: number; /** Place on the rail, as an angle. */ ride: number;
+  /** Angle at which it meets the ground or a wall; negative until it has been looked up. */ limit: number; /** Place on the rail, as an angle. */ ride: number; /** Out of sight. */ away?: boolean; /** Seconds in which it stands up, where that is not the usual time. */ swift?: number;
   /** Whole transform, lean included. */ readonly xf: Xf;
 }
 
@@ -44,7 +44,8 @@ function trace(d: Dummy, a: V3, b: V3): ReturnType<Shootable['hit']> {
   if (best) { const n = d.xf.dir(best.n.x, best.n.y, best.n.z); best.n = v3(n[0], n[1], n[2]); } return best;
 }
 const INV = new Xf();
-function pose(d: Dummy): void {
+/** Brings its transform to where it stands and leans now. */
+export function pose(d: Dummy): void {
   const a = Math.hypot(d.lean[0], d.lean[1]), yaw = axisAngle(0, 0, 1, d.yaw); d.xf.pos(d.pos.x, d.pos.y, d.pos.z).rot(a > 1e-6 ? qmul(axisAngle(-d.lean[1], d.lean[0], 0, (a * 180) / Math.PI), yaw) : yaw);
 }
 /** The room it takes from the player, or null while it lies on the ground. */
@@ -78,7 +79,7 @@ export function stepDummy(d: Dummy, w: CollisionWorld, player: V3, emit: (e: Dum
       a = Math.max(0.01, a); d.lean = [x * a, y * a]; d.leanV = [x * v, y * v]; break;
     }
     case 'down': if (d.t >= DUMMY.downTime && Math.hypot(player.x - d.pos.x, player.y - d.pos.y) > DUMMY.clearance) { d.state = 'rising'; d.t = 0; emit({ type: 'rise', id: d.id, p: { ...d.pos } }); } break;
-    case 'rising': { const a = d.limit * (1 - smooth(d.t / DUMMY.riseTime)), l = Math.hypot(d.lean[0], d.lean[1]) || 1; d.lean = [(d.lean[0] / l) * Math.max(a, 1e-4), (d.lean[1] / l) * Math.max(a, 1e-4)]; if (d.t >= DUMMY.riseTime) { d.state = 'up'; d.t = 0; d.hp = DUMMY.health; d.leanV = [(-d.lean[0] / Math.max(a, 1e-4)) * 0.5, (-d.lean[1] / Math.max(a, 1e-4)) * 0.5]; } break; }
+    case 'rising': { const time = d.swift ?? DUMMY.riseTime, a = d.limit * (1 - smooth(d.t / time)), l = Math.hypot(d.lean[0], d.lean[1]) || 1; d.lean = [(d.lean[0] / l) * Math.max(a, 1e-4), (d.lean[1] / l) * Math.max(a, 1e-4)]; if (d.t >= time) { d.state = 'up'; d.t = 0; d.hp = DUMMY.health; d.leanV = [(-d.lean[0] / Math.max(a, 1e-4)) * 0.5, (-d.lean[1] / Math.max(a, 1e-4)) * 0.5]; } break; }
   }
   pose(d);
 }

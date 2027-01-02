@@ -7,6 +7,7 @@ import { values } from '../Config/params.ts';
 import { MAP_IDS } from '../Maps/registry.ts';
 import type { Text3 } from '../Maps/types.ts';
 import { isGun, isWeapon, type WeaponDef } from '../Weapons/defs.ts';
+import { DRILLS, gradeOf, type DrillId, type Outcome } from './drill.ts';
 import type { Fighter } from './fighter.ts';
 import { dressable, FINISHES, type Need } from './finery.ts';
 import type { Match } from './match.ts';
@@ -16,14 +17,14 @@ import { kindOf } from './terms.ts';
 export { dressable, FINISHES, type Need } from './finery.ts';
 
 /** Everything that is counted. */
-export const DEEDS = ['kills', 'heads', 'deaths', 'assists', 'shots', 'hits', 'pistol', 'smg', 'rifle', 'sniper', 'shotgun', 'lmg', 'blade', 'blast', 'walls', 'rounds', 'roundsWon', 'stars', 'aces', 'clutches', 'plants', 'defusals', 'matches', 'wins', 'races', 'tasks', 'seconds'] as const;
+export const DEEDS = ['kills', 'heads', 'deaths', 'assists', 'shots', 'hits', 'pistol', 'smg', 'rifle', 'sniper', 'shotgun', 'lmg', 'blade', 'blast', 'walls', 'rounds', 'roundsWon', 'stars', 'aces', 'clutches', 'plants', 'defusals', 'matches', 'wins', 'races', 'trials', 'tasks', 'seconds'] as const;
 export type Deed = (typeof DEEDS)[number];
 export type Tally = Record<Deed, number>;
 /** A task of a day, and how far it is. */
 export interface Task { id: string; deed: Deed; of: number; have: number }
 export interface Career {
   v: 1; xp: number; /** Strength in competitive matches. */ rating: number; /** How many of them have been played. */ placed: number; tally: Tally;
-  /** Falls by each weapon, and matches won in each town. */ guns: Record<string, number>; towns: Record<string, number>; /** Longest row of falls without one of the own, and most falls in a match. */ streak: number; most: number;
+  /** Falls by each weapon, and matches won in each town. */ guns: Record<string, number>; towns: Record<string, number>; /** Longest row of falls without one of the own, and most falls in a match. */ streak: number; most: number; /** Most points in each exercise for the aim, with a mouse and with a finger. */ trials: Partial<Record<DrillId, [number, number]>>;
   /** The day to which the tasks belong. */ day: string; tasks: Task[]; /** The finish that each weapon wears. */ wears: Record<string, string>; /** The player has looked at what is new since then. */ fresh: boolean;
 }
 
@@ -37,14 +38,14 @@ export const RANKS = data.ranks as readonly { from: number; name: Text3 }[];
 /** Matches before a rank is told. */
 export const PLACING = RANK.placing;
 export const GRADES = 3;
-interface MedalDef { id: string; deed?: Deed; count?: 'towns' | 'streak'; steps: readonly number[]; name: Text3; line: Text3 }
+interface MedalDef { id: string; deed?: Deed; count?: 'towns' | 'streak' | 'trials'; steps: readonly number[]; name: Text3; line: Text3 }
 export const MEDALS = data.medals as readonly MedalDef[];
 /** Three shelves of tasks; every day takes one from each. */
 const SHELVES = data.tasks as readonly (readonly { id: string; deed: Deed; of: number; line: Text3 }[])[];
 export const TASKS = SHELVES.flat();
 
 const none = (): Tally => Object.fromEntries(DEEDS.map((d) => [d, 0])) as Tally;
-export const newCareer = (): Career => ({ v: 1, xp: 0, rating: RANK.start, placed: 0, tally: none(), guns: {}, towns: {}, streak: 0, most: 0, day: '', tasks: [], wears: {}, fresh: false });
+export const newCareer = (): Career => ({ v: 1, xp: 0, rating: RANK.start, placed: 0, tally: none(), guns: {}, towns: {}, streak: 0, most: 0, trials: {}, day: '', tasks: [], wears: {}, fresh: false });
 
 /** Makes a valid career of whatever was stored. */
 export function careerOf(raw: unknown): Career {
@@ -52,6 +53,7 @@ export function careerOf(raw: unknown): Career {
   for (const k of ['xp', 'rating', 'placed', 'streak', 'most'] as const) if (fine(r[k])) c[k] = Math.floor(r[k]);
   const t = some(r.tally); for (const d of DEEDS) if (fine(t[d])) c.tally[d] = Math.floor(t[d]);
   for (const [id, n] of Object.entries(some(r.guns))) if (isWeapon(id) && fine(n)) c.guns[id] = Math.floor(n); for (const [id, n] of Object.entries(some(r.towns))) if (MAP_IDS.includes(id) && fine(n)) c.towns[id] = Math.floor(n);
+  const b = some(r.trials); for (const id of DRILLS) { const x = b[id]; if (Array.isArray(x)) c.trials[id] = [0, 1].map((i) => (fine(x[i]) ? Math.floor(x[i]) : 0)) as [number, number]; }
   for (const [id, f] of Object.entries(some(r.wears))) if (dressable(id) && FINISHES.some((x) => x.id === f)) c.wears[id] = f as string;
   if (typeof r.day === 'string' && Array.isArray(r.tasks) && tasksOf(r.day).length) { today(c, r.day); for (const x of c.tasks) { const was = (r.tasks as (Partial<Task> | null)[]).find((y) => y?.id === x.id); if (was && fine(was.have)) x.have = Math.min(x.of, Math.floor(was.have)); } }
   c.fresh = r.fresh === true; return c;
@@ -80,9 +82,13 @@ export function tasksOf(day: string): Task[] {
 /** Gives the tasks of this day, if it is another one than before. */
 export function today(c: Career, day: string): void { if (c.day === day) return; c.day = day; c.tasks = tasksOf(day); }
 
+/** The most points in an exercise, and the grade that they are worth. */
+export function trialOf(c: Pick<Career, 'trials'>, id: DrillId, finger: boolean): { best: number; grade: number } { const best = c.trials[id]?.[finger ? 1 : 0] ?? 0; return { best, grade: gradeOf(id, best, finger) }; }
+/** All grades of the exercises together, each with the hand that is better at it. */
+const marksOf = (c: Career): number => DRILLS.reduce((s, id) => s + Math.max(trialOf(c, id, false).grade, trialOf(c, id, true).grade), 0);
 /** Every medal: its grade, 0 before the first one, what has been done for it, and what the next grade asks for. */
 export function medalsOf(c: Career): { id: string; grade: number; have: number; /** 0 with the last grade. */ next: number }[] {
-  return MEDALS.map((m) => { const have = m.deed ? c.tally[m.deed] : m.count === 'towns' ? Object.values(c.towns).filter((n) => n > 0).length : c.streak, grade = m.steps.filter((s) => have >= s).length; return { id: m.id, grade, have, next: m.steps[grade] ?? 0 }; });
+  return MEDALS.map((m) => { const have = m.deed ? c.tally[m.deed] : m.count === 'towns' ? Object.values(c.towns).filter((n) => n > 0).length : m.count === 'trials' ? marksOf(c) : c.streak, grade = m.steps.filter((s) => have >= s).length; return { id: m.id, grade, have, next: m.steps[grade] ?? 0 }; });
 }
 
 /** All finishes for this weapon, whether they are open, and how far that is. */
@@ -100,11 +106,35 @@ export interface Result { won: boolean; /** Experience in all of it. */ xp: numb
 /** The kind under which falls by a weapon are counted. */
 const shelfOf = (w: WeaponDef): Deed | null => (w.grenade ? 'blast' : w.class === 'melee' ? 'blade' : (DEEDS as readonly string[]).includes(w.class) ? (w.class as Deed) : null);
 
+/** Writes into a career, and notes what that changes. */
+class Book {
+  /** What has not been told yet; whoever tells it takes it away. */ news: News[] = []; /** Something has changed since it was stored. */ dirty = false; readonly c: Career; protected day: () => string;
+  constructor(c: Career, day: () => string) { this.c = c; this.day = day; today(c, day()); }
+  /** Counts something, for the tasks of the day and the medals as well. */
+  protected add(d: Deed, n = 1): void {
+    const { c } = this; this.opens(() => { c.tally[d] += n; });
+    if (d !== 'tasks') for (const t of c.tasks) if (t.deed === d && t.have < t.of) { t.have = Math.min(t.of, t.have + n); if (t.have < t.of) continue; this.news.push({ kind: 'task', id: t.id }); const had = c.tally.tasks; this.add('tasks'); this.opened((f) => !!f.need.tasks && had < f.need.tasks && c.tally.tasks >= f.need.tasks); this.gain(XP.task); if (c.tasks.every((x) => x.have >= x.of)) { this.news.push({ kind: 'day' }); this.gain(XP.day); } }
+  }
+  /** Tells the medals that a change has brought. */
+  protected opens(change: () => void): void { const was = medalsOf(this.c); change(); medalsOf(this.c).forEach((m, i) => { if (m.grade > was[i]!.grade) this.news.push({ kind: 'medal', id: m.id, grade: m.grade }); }); }
+  protected gain(xp: number): void { const { c } = this, was = levelOf(c.xp).level; c.xp += xp; const now = levelOf(c.xp).level; for (let n = was + 1; n <= now; n++) { this.news.push({ kind: 'level', n }); this.opened((f) => f.need.level === n); } }
+  protected opened(which: (f: (typeof FINISHES)[number]) => boolean, gun: string | null = null): void { for (const f of FINISHES) if (which(f)) this.news.push({ kind: 'finish', id: f.id, gun }); }
+}
+
+/** What an exercise for the aim has brought: the points, and the most before; its grade, and the best one before; experience. */
+export interface Prize { id: DrillId; points: number; before: number; grade: number; was: number; xp: number }
+/** Writes down how somebody did in the exercises. */
+export class Trials extends Book {
+  score(o: Pick<Outcome, 'id' | 'points'>, finger: boolean): Prize {
+    const { c } = this, { id, points } = o, from = c.xp, { best, grade: was } = trialOf(c, id, finger), grade = gradeOf(id, points, finger); if (points > best) { this.dirty = true; this.opens(() => { const b = (c.trials[id] ??= [0, 0]); b[finger ? 1 : 0] = points; }); }
+    if (grade) { this.dirty = true; this.add('trials'); this.gain(XP.trial); for (let g = was; g < grade; g++) this.gain(XP.grade[g]!); } return { id, points, before: best, grade, was, xp: c.xp - from };
+  }
+}
+
 /** Watches a match and writes down what the player does in it. */
-export class Ledger {
-  /** What has not been told yet; whoever tells it takes it away. */ news: News[] = []; /** Set when the match is over. */ result: Result | null = null; /** Something has changed since it was stored. */ dirty = false;
-  readonly c: Career; private m: Match; private day: () => string; private from: number; /** When this match has begun, seconds of the session. */ private since: number; /** The match counts no more: it is over, or was left. */ closed = false; /** Falls in this match, in this round and since the own last one. */ private falls = 0; private inRound = 0; private row = 0; /** A shot that has not hit anybody yet. */ private open = false; /** The player was the last of their side against two or more. */ private alone = false;
-  constructor(c: Career, m: Match, day: () => string) { this.c = c; this.m = m; this.day = day; today(c, day()); this.from = c.xp; this.since = m.time; }
+export class Ledger extends Book {
+  /** Set when the match is over. */ result: Result | null = null; private m: Match; private from: number; /** When this match has begun, seconds of the session. */ private since: number; /** The match counts no more: it is over, or was left. */ closed = false; /** Falls in this match, in this round and since the own last one. */ private falls = 0; private inRound = 0; private row = 0; /** A shot that has not hit anybody yet. */ private open = false; /** The player was the last of their side against two or more. */ private alone = false;
+  constructor(c: Career, m: Match, day: () => string) { super(c, day); this.m = m; this.from = c.xp; this.since = m.time; }
 
   on(e: GameEvent): void {
     const { m, c } = this, { me } = m; if (e.type === 'restart') { if (e.anew) this.fresh(); return; } if (m.warm || m.absent) return; const siege = m.siege !== null;
@@ -132,7 +162,7 @@ export class Ledger {
     this.earn(XP.end * (1 + time / 600) + (won ? XP.win : 0)); const rating = this.ranked ? this.rate(won) : null; this.result = { won, xp: c.xp - this.from, before: this.from, rating };
   }
   /** The rank depends on this match. */
-  private get ranked(): boolean { return this.m.siege !== null && kindOf(this.m.rules) !== 'light'; }
+  private get ranked(): boolean { const k = kindOf(this.m.rules); return this.m.siege !== null && (k === 'match' || k === 'pairs'); }
   /** The rating after a match that was won or lost, and how much it has changed. */
   private rate(won: boolean): number {
     const { m, c } = this, was = rankOf(c)?.index, before = c.rating, foes = this.rivals, theirs = foes.reduce((s, f) => s + (m.bot(f) ? BOTS[m.rules.level] ?? c.rating : c.rating), 0) / (foes.length || 1); c.rating = Math.max(0, before + swing(before, foes.length ? theirs : before, won, m.rules.goal) * (c.placed < PLACING ? 3 : 1)); c.placed++;
@@ -143,17 +173,8 @@ export class Ledger {
   /** The player goes away. */
   leave(): void { if (this.risk) { this.rate(false); this.dirty = true; } this.closed = true; }
 
-  /** Counts something, for the tasks of the day and the medals as well. */
-  private add(d: Deed, n = 1): void {
-    const { c } = this; this.opens(() => { c.tally[d] += n; });
-    if (d !== 'tasks') for (const t of c.tasks) if (t.deed === d && t.have < t.of) { t.have = Math.min(t.of, t.have + n); if (t.have < t.of) continue; this.news.push({ kind: 'task', id: t.id }); const had = c.tally.tasks; this.add('tasks'); this.opened((f) => !!f.need.tasks && had < f.need.tasks && c.tally.tasks >= f.need.tasks); this.gain(XP.task); if (c.tasks.every((x) => x.have >= x.of)) { this.news.push({ kind: 'day' }); this.gain(XP.day); } }
-  }
-  /** Tells the medals that a change has brought. */
-  private opens(change: () => void): void { const was = medalsOf(this.c); change(); medalsOf(this.c).forEach((m, i) => { if (m.grade > was[i]!.grade) this.news.push({ kind: 'medal', id: m.id, grade: m.grade }); }); }
   /** Everybody against whom the player plays. */
   private get rivals(): Fighter[] { const { m } = this; return m.people.filter((f) => !m.me.team || f.team !== m.me.team); }
   /** Experience for what was done to somebody, or to all rivals: more against stronger bots. */
   private earn(xp: number, to?: Fighter): void { const { m } = this, l = to ? [to] : this.rivals, k = l.reduce((s, f) => s + (m.bot(f) ? STRENGTH[m.rules.level] ?? 1 : 1), 0) / (l.length || 1); this.gain(Math.round(xp * (k || 1))); }
-  private gain(xp: number): void { const { c } = this, was = levelOf(c.xp).level; c.xp += xp; const now = levelOf(c.xp).level; for (let n = was + 1; n <= now; n++) { this.news.push({ kind: 'level', n }); this.opened((f) => f.need.level === n); } }
-  private opened(which: (f: (typeof FINISHES)[number]) => boolean, gun: string | null = null): void { for (const f of FINISHES) if (which(f)) this.news.push({ kind: 'finish', id: f.id, gun }); }
 }
