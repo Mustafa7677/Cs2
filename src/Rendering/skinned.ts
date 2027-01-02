@@ -1,7 +1,7 @@
 /** Skinned meshes: geometry upload and the shared bone texture. */
 import * as THREE from 'three';
 import { Xf } from '../Animation/xf.ts';
-import type { SkinMeshData } from '../Models/modelFile.ts';
+import { headsOf, type PartRange, type SkinMeshData } from '../Models/modelFile.ts';
 import { onceGiven, type LayerOf } from './meshBuffers.ts';
 import type { MaterialSet, Uniforms } from './materials.ts';
 import type { Defines } from './materials.ts';
@@ -13,6 +13,10 @@ export function skinGeometry(d: SkinMeshData, layer: LayerOf, mirror = false): T
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aNw', new THREE.BufferAttribute(nor, 4, true)); g.setAttribute('aUv', new THREE.BufferAttribute(d.uv, 2)); g.setAttribute('aTm', new THREE.BufferAttribute(tm, 4, true));
   g.setAttribute('aBone', new THREE.BufferAttribute(d.bone, 4, true)); g.setAttribute('aWeight', new THREE.BufferAttribute(d.weight, 4, true)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere();
   return onceGiven(g);
+}
+/** One geometry for every head: they share the corners on the graphics card and differ only in the list of triangles. */
+export function headGeometries(d: SkinMeshData, parts: Readonly<Record<string, PartRange>>, layer: LayerOf): THREE.BufferGeometry[] {
+  const first = skinGeometry(d, layer); return headsOf(d, parts).map((idx) => { const g = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(first.attributes)) g.setAttribute(n, a); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.boundingSphere = first.boundingSphere!.clone(); return onceGiven(g); });
 }
 
 /** One texture row per skeleton, three texels per bone. */

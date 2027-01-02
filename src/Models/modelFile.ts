@@ -27,18 +27,25 @@ export function unpackModel(data: Uint8Array): ModelFile {
 export interface SkinMeshData { pos: Float32Array; nor: Int8Array; uv: Float32Array; tm: Uint8Array; bone: Uint8Array; weight: Uint8Array; idx: Uint16Array | Uint32Array; mats: string[] }
 export class SkinBuilder {
   pos: number[] = []; nor: number[] = []; uv: number[] = []; tm: number[] = []; bone: number[] = []; weight: number[] = []; idx: number[] = []; mats: string[] = [];
-  /** Adds one sculpted piece. `uvOf` maps a rest position and normal to texture space in HU. */
-  add(m: { pos: number[]; nor: number[]; idx: number[] }, mat: string, tint: readonly [number, number, number] | ((x: number, y: number, z: number) => readonly [number, number, number]), wear: number | ((x: number, y: number, z: number, nx: number, ny: number, nz: number) => number), weights: (x: number, y: number, z: number) => [number, number][], uvOf: (x: number, y: number, z: number, nx: number, ny: number, nz: number) => [number, number]): void {
+  /** Adds one sculpted piece. Tint and wear may differ from corner to corner; `uvOf` maps a rest position and normal, or a corner, to texture space in HU. */
+  add(m: { pos: number[]; nor: number[]; idx: number[] }, mat: string, tint: (i: number) => readonly [number, number, number], wear: number | ((i: number) => number), weights: (x: number, y: number, z: number) => [number, number][], uvOf: (x: number, y: number, z: number, nx: number, ny: number, nz: number, i: number) => [number, number]): void {
     const base = this.pos.length / 3; let mi = this.mats.indexOf(mat); if (mi < 0) mi = this.mats.push(mat) - 1; const q = (x: number): number => Math.max(-127, Math.min(127, Math.round(x * 127))), u8 = (x: number): number => Math.max(0, Math.min(255, Math.round(x)));
     for (let i = 0; i < m.pos.length; i += 3) {
-      const x = m.pos[i]!, y = m.pos[i + 1]!, z = m.pos[i + 2]!, nx = m.nor[i]!, ny = m.nor[i + 1]!, nz = m.nor[i + 2]!, t = typeof tint === 'function' ? tint(x, y, z) : tint;
-      this.pos.push(x, y, z); this.nor.push(q(nx), q(ny), q(nz), q(typeof wear === 'function' ? wear(x, y, z, nx, ny, nz) : wear)); this.uv.push(...uvOf(x, y, z, nx, ny, nz)); this.tm.push(u8(t[0] * 102), u8(t[1] * 102), u8(t[2] * 102), mi);
+      const x = m.pos[i]!, y = m.pos[i + 1]!, z = m.pos[i + 2]!, nx = m.nor[i]!, ny = m.nor[i + 1]!, nz = m.nor[i + 2]!, t = tint(i / 3);
+      this.pos.push(x, y, z); this.nor.push(q(nx), q(ny), q(nz), q(typeof wear === 'function' ? wear(i / 3) : wear)); this.uv.push(...uvOf(x, y, z, nx, ny, nz, i / 3)); this.tm.push(u8(t[0] * 102), u8(t[1] * 102), u8(t[2] * 102), mi);
       const w = weights(x, y, z).sort((a, b) => b[1] - a[1]).slice(0, 4), s = w.reduce((a, b) => a + b[1], 0) || 1; let left = 255;
       for (let k = 0; k < 4; k++) { const v = w[k]; if (!v) { this.bone.push(0); this.weight.push(0); continue; } const b = k === w.length - 1 ? left : Math.min(left, Math.round((v[1] / s) * 255)); left -= b; this.bone.push(v[0]); this.weight.push(b); }
     }
     for (const i of m.idx) this.idx.push(base + i);
   }
   data(): SkinMeshData { return { pos: new Float32Array(this.pos), nor: Int8Array.from(this.nor), uv: new Float32Array(this.uv), tm: Uint8Array.from(this.tm), bone: Uint8Array.from(this.bone), weight: Uint8Array.from(this.weight), idx: this.pos.length / 3 > 65535 ? Uint32Array.from(this.idx) : Uint16Array.from(this.idx), mats: this.mats }; }
+}
+/** Where one part of a body begins in the list of triangles, and how many numbers belong to it. */
+export type PartRange = readonly [from: number, count: number];
+/** One list of triangles for every head that the body can have: all lists use the same corners. */
+export function headsOf(d: SkinMeshData, parts: Readonly<Record<string, PartRange>>): (Uint16Array | Uint32Array)[] {
+  const all = Object.entries(parts), body = all.filter(([n]) => !n.startsWith('head')).map(([, r]) => r);
+  return all.filter(([n]) => n.startsWith('head')).map(([, r]) => { const l = [...body, r], out = new (d.idx instanceof Uint32Array ? Uint32Array : Uint16Array)(l.reduce((a, [, n]) => a + n, 0)); let at = 0; for (const [from, n] of l) { out.set(d.idx.subarray(from, from + n), at); at += n; } return out; });
 }
 /** Positions are stored as 16-bit steps of the bounding box. */
 export function skinToFile(d: SkinMeshData, prefix = ''): { meta: Record<string, unknown>; arrays: Record<string, Arr> } {

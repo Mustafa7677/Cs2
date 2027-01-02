@@ -1,36 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { Figure } from '../Animation/figure.ts';
 import { Xf } from '../Animation/xf.ts';
-import { Crowd, type Dolls } from '../Client/crowd.ts';
 import { DT } from '../Config/index.ts';
-import { Airborne } from '../Game/airborne.ts';
 import { newFighter, type Fighter } from '../Game/fighter.ts';
 import { Cloud } from '../Game/smoke.ts';
-import type { Session } from '../Game/session.ts';
-import type { Look } from '../Models/person.ts';
-import { v3, type V3 } from '../Physics/vec.ts';
-import { CollisionWorld } from '../Physics/world.ts';
-import type { Doll } from '../Rendering/peopleView.ts';
+import { HEADS, headOf } from '../Models/detail.ts';
+import { v3 } from '../Physics/vec.ts';
 import { weapon } from '../Weapons/defs.ts';
 import { box, floor } from './helpers.ts';
-
-/** Remembers what would be drawn. */
-class Paper implements Dolls {
-  all = new Set<Doll>(); drawn = new Map<Doll, { id: string; at: V3; gun: V3; part: (n: string, o: Xf) => boolean }>(); shades: readonly { x: number; y: number; z: number }[] = []; most = 24;
-  add(look: Look): Doll | null { if (this.all.size >= this.most) return null; const d = { figure: new Figure(), root: new Xf(), shown: false, look, weapon: '' } as unknown as Doll; this.all.add(d); return d; }
-  remove(d: Doll): void { this.all.delete(d); this.drawn.delete(d); }
-  place(d: Doll, id: string, gun: Xf, part: (n: string, o: Xf) => boolean): void { d.shown = true; this.drawn.set(d, { id, at: v3(d.root.x, d.root.y, d.root.z), gun: v3(gun.x, gun.y, gun.z), part }); }
-  hide(d: Doll): void { d.shown = false; this.drawn.delete(d); }
-  shade(list: readonly { x: number; y: number; z: number }[]): void { this.shades = list; }
-  dispose(): void { this.all.clear(); }
-}
-const CAM = { x: 0, y: 0, z: 64, yaw: 0, pitch: 0, roll: 0, fov: 74, viewFov: 54 };
-const setup = (n = 1, brushes = [floor()]): { c: Crowd; p: Paper; people: Fighter[]; game: { game: Session } } => {
-  const people = Array.from({ length: n }, (_, i) => { const f = newFighter({ id: i + 7, name: `N${i}`, team: 0, look: 'def', kind: 'bot' }, ['qasqyr', 'tulki', 'qanjar']); f.player.pos = v3(200, i * 60, 0.05); f.player.onGround = true; f.life = 1; f.arms.phase = 'ready'; return f; }), world = new CollisionWorld(brushes), air = new Airborne({ world, map: { bounds: { z0: -500 } }, smash: () => false }), game = { game: { world, people, air } as unknown as Session }, p = new Paper(); return { c: new Crowd(p, game, false), p, people, game };
-};
-const only = <T>(m: Map<unknown, T>): T => { expect(m.size).toBe(1); return [...m.values()][0]!; };
+import { CAM, only, setup } from './paper.ts';
 
 describe('everybody else on the screen', () => {
+  it('has a head of his own, the same one as long as he plays', () => {
+    const { c, p, people } = setup(5); c.tick(); c.draw(CAM, 1, 1 / 60, 1.8); expect(p.heads).toEqual(people.map((f) => headOf(f.id))); expect(new Set(p.heads).size).toBe(HEADS);
+  });
   it('stands between the places of the last two ticks', () => {
     const { c, p, people } = setup(); c.tick(); people[0]!.player.pos.x = 204; c.tick(); c.draw(CAM, 0.5, 1 / 60, 1.8); expect(only(p.drawn).at.x).toBeCloseTo(202, 3); c.draw(CAM, 1, 1 / 60, 1.8); expect(only(p.drawn).at.x).toBeCloseTo(204, 3);
   });
@@ -39,6 +21,9 @@ describe('everybody else on the screen', () => {
     const { c, p, people } = setup(), f = people[0]!; c.tick(); c.draw(CAM, 1, 1 / 60, 1.8); expect(only(p.drawn).id).toBe('qasqyr'); const mag = new Xf(), rest = new Xf(); only(p.drawn).part('mag', rest);
     c.on(f, { type: 'reload', w: weapon('qasqyr'), dur: 2, empty: false }); let seen = 0; for (let t = 0; t < 1.2; t += 1 / 30) { c.draw(CAM, 1, 1 / 30, 1.8); if (!only(p.drawn).part('mag', mag) || Math.hypot(mag.x - rest.x, mag.y - rest.y, mag.z - rest.z) > 1.5) seen++; } expect(seen).toBeGreaterThan(3);
     f.arms.active = 1; c.on(f, { type: 'draw', w: weapon('tulki'), dur: 0.5 }); c.draw(CAM, 1, 1 / 60, 1.8); expect(only(p.drawn).id).toBe('tulki');
+  });
+  it('shows the finish of that weapon, also when whoever held it has fallen', () => {
+    const { c, p, people } = setup(), f = people[0]!, [gun, pistol] = f.arms.items, seen = (): string | null => { c.tick(); c.draw(CAM, 1, 1 / 60, 1.8); return only(p.drawn).finish; }; gun!.skin = 'dala'; pistol!.skin = 'ot'; expect(seen()).toBe('dala'); f.arms.active = 1; c.on(f, { type: 'draw', w: weapon('tulki'), dur: 0.5 }); expect(seen()).toBe('ot'); pistol!.skin = null; expect(seen()).toBeNull(); pistol!.skin = 'kilem'; c.fall(f, null, v3(1, 0, 0), false); f.dead = 3; expect(seen()).toBe('kilem');
   });
   it('works at the bomb with the bomb or the tools in the hands, until it draws a weapon', () => {
     const { c, p, people } = setup(), f = people[0]!, look = (): string => { c.tick(); c.draw(CAM, 1, 1 / 60, 1.8); return only(p.drawn).id; }; look(); c.labour(f, 'plant'); expect(look()).toBe('resonator'); c.labour(f, 'defuse'); expect(look()).toBe('kit'); c.on(f, { type: 'draw', w: weapon('qasqyr'), dur: 0.5 }); expect(look()).toBe('qasqyr');

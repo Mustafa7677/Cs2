@@ -3,7 +3,7 @@
  * down here as notes and struck one by one, so it needs no recording and goes round without an end.
  */
 /** Pitch of the strings that are recorded, Hz; every other note is one of them, played faster or slower. */
-export const STRINGS = [98, 146.83, 220, 329.63, 493.88] as const;
+export const STRINGS = [98, 146.83, 220, 329.63, 493.88, 739.99] as const;
 export const TUNE_KEYS: readonly string[] = STRINGS.map((_, i) => `string:${i}`);
 export interface Note { /** Seconds from the beginning. */ at: number; string: number; rate: number; gain: number }
 
@@ -15,7 +15,7 @@ const ASKS: Line = [[[0, 7], [4, 10], [6, 7]], [[0, 5], [4, 7]], [[0, 3], [4, 5]
 const RISES: Line = [[[0, 12], [4, 15], [6, 12]], [[0, 10], [4, 7]], [[0, 10], [3, 7], [4, 5], [6, 3]], [[0, 0]]], CALLS: Line = [[[0, 12], [3, 12], [4, 15]], [[0, 17], [4, 15], [6, 12]], [[0, 15], [4, 12], [6, 10]], [[0, 7]]], HOME: Line = [[[0, 10], [4, 7], [6, 5]], [[0, 7], [4, 5], [6, 3]], [[0, 5], [4, 3], [6, 0]], [[0, 0]]], REST: Line = [[], [], []];
 const SONG: Line = [...REST, ...ASKS, ...AGAIN, ...RISES, ...ASKS, ...CALLS, ...HOME, ...REST];
 /** Half tones above the open upper string (G) as one of the recorded strings, whichever is nearest. */
-function strike(half: number, at: number, gain: number): Note { const f = 196 * 2 ** (half / 12); let string = 0, least = Infinity; STRINGS.forEach((s, i) => { const d = Math.abs(Math.log2(f / s)); if (d < least) { least = d; string = i; } }); return { at, string, rate: f / STRINGS[string]!, gain }; }
+export function strike(half: number, at: number, gain: number): Note { const f = 196 * 2 ** (half / 12); let string = 0, least = Infinity; STRINGS.forEach((s, i) => { const d = Math.abs(Math.log2(f / s)); if (d < least) { least = d; string = i; } }); return { at, string, rate: f / STRINGS[string]!, gain }; }
 
 /** One round. In a breath only every other hoof is heard. */
 const ROUND: readonly Note[] = SONG.flatMap((bar, b) => {

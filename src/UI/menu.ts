@@ -12,10 +12,14 @@ import { weapon } from '../Weapons/defs.ts';
 import { ATTACK, DEFEND } from '../Game/siege.ts';
 import { loneSite, seatsOf } from '../Game/terms.ts';
 import { brand } from './bricks.ts';
+import { wearOf, type Career } from '../Game/career.ts';
+import { badge, CareerPage } from './careerPage.ts';
 import { CrossPage } from './crossPage.ts';
 import { button, el, walk } from './dom.ts';
 import { choice, line, slider, tick } from './fields.ts';
 import { Gallery } from './gallery.ts';
+import { finishName } from './careerMath.ts';
+import { FinishPage } from './finishPage.ts';
 import { doing, keyOf } from './keyNames.ts';
 import { KeyPage } from './keyPage.ts';
 import { sideOf } from './lines.ts';
@@ -27,12 +31,12 @@ import { sign } from './signs.ts';
 import type { Way } from './steer.ts';
 import { number, percent, say, setLanguage, type TextKey } from './text.ts';
 
-export type Page = 'main' | 'match' | 'side' | 'pause' | 'settings' | 'sign' | 'buttons' | 'keys' | 'cross' | 'display' | 'rack' | 'maps' | 'bots' | 'friend' | 'rules' | 'room';
+export type Page = 'main' | 'career' | 'finish' | 'match' | 'side' | 'pause' | 'settings' | 'sign' | 'buttons' | 'keys' | 'cross' | 'display' | 'rack' | 'maps' | 'bots' | 'friend' | 'rules' | 'room';
 /** Pages that are reached from another one than the first. */
-const PARENT: Partial<Record<Page, Page>> = { rules: 'friend', sign: 'settings', buttons: 'settings', keys: 'settings', cross: 'settings', display: 'settings' };
-const TITLE: Partial<Record<Page, TextKey>> = { side: 'chooseSide', settings: 'settings', sign: 'signIn', keys: 'keys', cross: 'cross', display: 'display', rack: 'loadout', maps: 'town', rules: 'roomRules', room: 'room' };
+const PARENT: Partial<Record<Page, Page>> = { rules: 'friend', sign: 'settings', buttons: 'settings', keys: 'settings', cross: 'settings', display: 'settings', finish: 'rack' };
+const TITLE: Partial<Record<Page, TextKey>> = { side: 'chooseSide', settings: 'settings', sign: 'signIn', keys: 'keys', cross: 'cross', display: 'display', rack: 'loadout', finish: 'finishes', maps: 'town', rules: 'roomRules', room: 'room' };
 /** What stands in the bar before one plays. */
-const TABS: readonly (readonly [Page, TextKey])[] = [['bots', 'modes'], ['friend', 'friends'], ['rack', 'loadout'], ['settings', 'settings']];
+const TABS: readonly (readonly [Page, TextKey])[] = [['bots', 'modes'], ['friend', 'friends'], ['rack', 'loadout'], ['career', 'career'], ['settings', 'settings']];
 /** The room with friends, or the way there. */
 export interface Hall { code: string; /** This page has opened it. */ mine: boolean; state: 'going' | 'empty' | 'open' | 'failed'; /** What went wrong. */ why: TextKey | null; rules: Rules | null; people: Guest[]; /** This page keeps the room, so it can begin a new round. */ keeper: boolean; /** All places are taken, and none of them is the player's. */ full: boolean; /** The match with the bomb has not begun yet. */ warm: boolean }
 /** What the pages can ask for. */
@@ -43,11 +47,12 @@ export interface Deeds {
   /** The town that is there. */ town(): string; /** Takes everybody in the room to another one, then shows the page `back`. */ travel(id: string, back: Page): void;
   /** Enters the room with this code, or opens it, a new one if there is no code. */ meet(code: string | null, mine: boolean): void; /** Goes out of the room before playing. */ part(): void; hall(): Hall | null; /** Sends a friend the address of the room; true if it was only copied. Nothing where friends cannot open it. */ share: (() => Promise<boolean>) | null; /** Ties a button to the sheet for inviting friends to the page; gives what a press has to do. Nothing where everybody can open the page. */ invite(at: HTMLElement, change: (g: Guests) => void): (() => void) | null;
   /** In a room that this page keeps: whether bots play in it, whether that is so only after this round, and a way to change it. Nothing where they are the enemy. */ crowd(): { on: boolean; soon: boolean; turn(): void } | null;
+  /** What the player has earned; `looks`: somebody looks at all of it now, so nothing is new any more. */ career(looks?: boolean): Career; /** Puts an ornament on a weapon, or on all for which it is open; null takes it away. */ wear(gun: string, finish: string | null): void; wearAll(finish: string | null): void; /** Whoever leaves now has lost the match. */ risk(): boolean;
   signed(): boolean; /** True if name and word belong together. */ signIn(name: string, word: string): Promise<boolean>; signOut(): void;
 }
 export const LEVEL_NAMES: readonly TextKey[] = ['easy', 'middling', 'hard', 'pro'];
 /** The pages of the bar from left to right, and what the digits choose on a page: the first of these that it has. */
-const BAR: readonly Page[] = ['main', ...TABS.map(([p]) => p)], COUNTED = ['.kind', '.town', '.side, .any', '.at-pause :is(.go, .row)', '.page .row', '.tabs button'];
+const BAR: readonly Page[] = ['main', ...TABS.map(([p]) => p)], COUNTED = ['.inks button', '.kind', '.town', '.side, .any', '.at-pause :is(.go, .row)', '.page .row', '.tabs button'];
 const ARROWS: Record<string, Way> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
 /** How long a message stays, ms. */
 const STAYS = 8000;
@@ -64,10 +69,10 @@ const group = (name: string, about: TextKey, ...inside: Node[]): HTMLElement => 
 export class Menu {
   readonly root = el('main', 'menu'); readonly gallery = new Gallery([...RACK.primary, ...RACK.sidearm]); readonly outfit: Outfit; page: Page | 'trouble' | null = null;
   /** The quality with which the town was loaded; null when its picture is lighter than anything one may choose, because the game had stopped. */ loaded: Settings['quality'] | null = 'auto';
-  private s: Settings; private d: Deeds; private touch: boolean; private home: 'main' | 'pause' | 'room' = 'main'; /** The code that was typed last. */ code = ''; /** Looks again at what others change. */ look: () => void = () => {}; /** The town that is looked at by whoever keeps a room, and the page from which one came there. */ private place = ''; private from: Page = 'room'; /** The page from which one came to choose a side. */ private before: Page = 'main'; /** What is chosen now is for a room, not for one alone. */ private ours = false; /** Why another town could not be reached. */ sorry: TextKey | null = null; private invite: HTMLButtonElement | null = null; private guests: Guests = null; private word = el('p', 'notice'); private quiet = 0; private keyPage: KeyPage; private crossPage: CrossPage; /** Somebody goes about with keys: the digits stand on what they choose. */ private keyed = false;
+  private s: Settings; private d: Deeds; private touch: boolean; private home: 'main' | 'pause' | 'room' = 'main'; /** The code that was typed last. */ code = ''; /** Looks again at what others change. */ look: () => void = () => {}; /** The town that is looked at by whoever keeps a room, and the page from which one came there. */ private place = ''; private from: Page = 'room'; /** The page from which one came to choose a side. */ private before: Page = 'main'; /** What is chosen now is for a room, not for one alone. */ private ours = false; /** Why another town could not be reached. */ sorry: TextKey | null = null; private invite: HTMLButtonElement | null = null; private guests: Guests = null; private word = el('p', 'notice'); private quiet = 0; private keyPage: KeyPage; private crossPage: CrossPage; private careerPage = new CareerPage(); /** Where a weapon gets its ornament. */ readonly finishPage: FinishPage; /** Somebody goes about with keys: the digits stand on what they choose. */ private keyed = false;
 
   constructor(settings: Settings, deeds: Deeds, touch: boolean) {
-    this.s = settings; this.d = deeds; this.touch = touch; this.outfit = new Outfit(settings, deeds, this.gallery); this.outfit.onSize = () => this.fit(); this.keyPage = new KeyPage(() => this.s.keys, (keys) => { deeds.change({ keys }); deeds.signal('press'); }); this.crossPage = new CrossPage(() => this.s.cross, (cross) => deeds.change({ cross })); this.root.hidden = true; this.word.setAttribute('role', 'status'); const { root } = this;
+    this.s = settings; this.d = deeds; this.touch = touch; this.outfit = new Outfit(settings, { change: (s) => deeds.change(s), take: (id) => deeds.take(id), adorn: (id) => { this.finishPage.gun = id; this.show('finish'); }, worn: (id) => { const f = wearOf(deeds.career(), id); return f ? finishName(f) : say('plain'); } }, this.gallery); this.outfit.onSize = () => this.fit(); this.finishPage = new FinishPage(deeds); this.keyPage = new KeyPage(() => this.s.keys, (keys) => { deeds.change({ keys }); deeds.signal('press'); }); this.crossPage = new CrossPage(() => this.s.cross, (cross) => deeds.change({ cross })); this.root.hidden = true; this.word.setAttribute('role', 'status'); const { root } = this;
     root.addEventListener('pointerover', (e) => { const b = (e.target as Element).closest('button'); if (b && e.pointerType === 'mouse' && !b.contains(e.relatedTarget as Node | null)) deeds.signal('hover'); }); root.addEventListener('click', (e) => { if ((e.target as Element).closest('button')) deeds.signal('press'); });
     addEventListener('keydown', (e) => this.key(e)); const b = button('row tall', () => ask?.()), ask = deeds.invite(b, (g) => { this.guests = g; this.offer(); }); if (ask) { this.invite = b; this.offer(); }
   }
@@ -93,7 +98,7 @@ export class Menu {
 
   show(page: Page): void {
     this.look = () => {}; if (page === 'main' || page === 'pause' || page === 'room') this.home = page; const was = this.page, back = was && was !== 'trouble' && was !== this.home ? was : null, up = back !== null && (page === this.home || this.up(back) === page), at = BAR.indexOf(page), left = up || (at >= 0 && at < BAR.indexOf(was as Page)); this.speak(); this.turn(page); this.root.hidden = page === 'buttons'; if (page === 'buttons') return;
-    this.fill(page, page === 'settings' ? this.settings() : page === 'sign' ? this.sign() : page === 'keys' ? this.keyPage.open() : page === 'cross' ? this.crossPage.open(picture(this.d.town())) : page === 'display' ? this.display() : page === 'rack' ? this.outfit.open(this.home === 'pause' ? this.d.side()?.team ?? 0 : null, () => (this.home === 'pause' ? button('go', () => this.d.play(), say('resume')) : null)) : page === 'maps' ? this.maps() : page === 'bots' || page === 'rules' ? this.modes(page === 'rules') : page === 'match' ? this.match(this.ours) : page === 'friend' ? this.friend() : page === 'room' ? this.room() : page === 'pause' ? this.pause() : page === 'side' ? this.choose() : this.first(), page === 'pause' ? null : this.top(page), !was || was === page || was === 'trouble' ? '' : left ? ' back' : ' on'); if (this.keyed) this.number();
+    this.fill(page, page === 'settings' ? this.settings() : page === 'sign' ? this.sign() : page === 'keys' ? this.keyPage.open() : page === 'cross' ? this.crossPage.open(picture(this.d.town())) : page === 'display' ? this.display() : page === 'rack' ? this.outfit.open(this.home === 'pause' ? this.d.side()?.team ?? 0 : null, () => (this.home === 'pause' ? button('go', () => this.d.play(), say('resume')) : null), this.home !== 'pause') : page === 'finish' ? this.finishPage.open() : page === 'maps' ? this.maps() : page === 'bots' || page === 'rules' ? this.modes(page === 'rules') : page === 'match' ? this.match(this.ours) : page === 'friend' ? this.friend() : page === 'career' ? this.careerPage.open(this.d.career(true)) : page === 'room' ? this.room() : page === 'pause' ? this.pause() : page === 'side' ? this.choose() : this.first(), page === 'pause' ? null : this.top(page), !was || was === page || was === 'trouble' ? '' : left ? ' back' : ' on'); if (this.keyed) this.number();
     this.fit(); this.look(); if (this.sorry) { this.tell(say(this.sorry)); this.sorry = null; }
     // back from a page: to the button that led there, if a single one does. A finger needs no place to start from
     if (up || !this.touch) this.begin(up ? [`.page [data-to=${back}]`, `[data-to=${back}]`] : []);
@@ -131,10 +136,10 @@ export class Menu {
   // ---------------------------------------------------------------- before one plays, and while the game waits
   private first(): Node[] {
     const { map, mode, level } = this.s, card = button('card', () => this.show('bots'), picture(map), el('span', 'words', el('b', '', say(mode)), el('span', '', townName(map)), mode === 'practice' ? null : el('span', '', say('botsAre', say(LEVEL_NAMES[level]!).toLowerCase()))), el('span', 'other', say('change'))), go = button('go', () => { this.before = 'main'; this.d.fight(); }, say('playNow'));
-    card.dataset.to = 'bots'; go.dataset.to = 'side'; go.dataset.start = ''; return [el('h1', 'unseen', 'ҚАМАЛ'), card, go];
+    const plate = badge(this.d.career(), this.s.name, () => this.show('career')); plate.dataset.to = 'career'; card.dataset.to = 'bots'; go.dataset.to = 'side'; go.dataset.start = ''; return [el('h1', 'unseen', 'ҚАМАЛ'), el('div', 'entry', plate, card), go];
   }
   private pause(): (Node | null)[] {
-    const hall = this.d.hall(), full = this.screen('row'), side = el('section', 'panel', el('h2', '', townName(this.d.town())), el('p', 'lead', hall ? say('goesOn', hall.code) : say('paused')), button('go', () => this.d.play(), say('resume')), el('div', 'rows', this.row('settings', () => this.show('settings'), '', 'settings'), this.row(hall ? 'leaveRoom' : this.d.now() === 'match' ? 'leaveMatch' : 'toFirst', () => this.d.leave(), '', 'leave')),
+    const hall = this.d.hall(), full = this.screen('row'), side = el('section', 'panel', el('h2', '', townName(this.d.town())), el('p', 'lead', hall ? say('goesOn', hall.code) : say('paused')), button('go', () => this.d.play(), say('resume')), el('div', 'rows', this.row('settings', () => this.show('settings'), '', 'settings'), this.row(hall ? 'leaveRoom' : this.d.now() === 'match' ? 'leaveMatch' : 'toFirst', () => this.d.leave(), '', 'leave')), this.d.risk() ? el('p', 'lead warn', sign('alarm'), say('leaveLoses')) : null,
       el('div', 'rows extra', this.sides(), this.breath(), this.d.side() ? this.row('loadout', () => this.show('rack'), '', 'rack') : this.d.issued() ? null : this.row('weapons', () => this.show('rack'), this.arms(), 'rack'), this.crew(), hall?.keeper ? this.road() : null, hall && !hall.keeper ? null : this.row('again', () => this.d.again(), '', 'again'), full)); return [side, this.touch ? null : this.keys()];
   }
   /** Goes over to the other side with the next round. */
@@ -175,7 +180,7 @@ export class Menu {
     const s = this.s, one = el('div', 'settings'), two = el('div', 'settings'), loud = el('div', 'settings loud'), room = !!this.d.hall(), panel = (key: TextKey, ...inside: (Node | null)[]): HTMLElement => el('section', 'panel', el('h3', '', say(key)), ...inside);
     this.slide(one, this.touch ? 'touchSense' : 'sensitivity', 'sensitivity', 0.1, (v) => number(v, 1)); this.slide(one, 'scopeSense', 'scoped', 0.05, (v) => percent(v * 100)); this.tick(one, 'invert', 'invertY');
     const eased = this.loaded === null, apply = button('go', () => this.d.apply(), say(eased ? 'fullPicture' : 'apply')), fresh = (): void => { apply.hidden = s.quality === this.loaded; }; if (!room) { this.choice(two, 'quality', (['auto', 'low', 'medium', 'high', 'ultra'] as const).map((q) => [q, say(q)] as const), () => s.quality, (q) => { this.d.change({ quality: q }); fresh(); }); if (eased) two.append(el('p', 'lead', say('eased'))); two.append(apply); fresh(); }
-    for (const k of ['brightness', 'master', 'effects', 'voice', 'ambience', 'music'] as const) this.slide(loud, k, k, 0.05, (v) => percent(v * 100));
+    for (const k of ['brightness', 'master', 'effects', 'voice', 'band', 'ambience', 'music'] as const) this.slide(loud, k, k, 0.05, (v) => percent(v * 100));
     return [panel('control', one, el('div', 'rows', this.touch ? this.row('buttons', () => this.show('buttons'), '', 'buttons') : this.row('keys', () => this.show('keys'), '', 'keys'), this.row('cross', () => this.show('cross'), '', 'cross'), this.row('display', () => this.show('display'), '', 'display'), this.d.signed() ? this.row('signOut', () => { this.d.signOut(); this.show('settings'); }, say('signedIn'), 'sign') : this.row('signIn', () => this.show('sign'), '', 'sign'))), panel('picture', two, loud)];
   }
   /** Login and password stand on top of their sheet: on a phone the keyboard covers everything below. */

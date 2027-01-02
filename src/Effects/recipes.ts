@@ -25,7 +25,8 @@ const RECIPES: Record<SurfaceName, Recipe> = {
   fabric: { dust: [0.66, 0.54, 0.32], bits: [0.85, 0.64, 0.26], puffs: 3, chips: 7, sparks: 0, size: 0.7, mark: MARK.SOFT },
   glass: { dust: [0.6, 0.66, 0.68], bits: [0.7, 0.8, 0.82], puffs: 2, chips: 8, sparks: 0, size: 0.5, mark: null },
   water: { dust: [0.6, 0.7, 0.72], bits: [0.7, 0.8, 0.82], puffs: 4, chips: 9, sparks: 0, size: 0.9, mark: null },
-  flesh: { dust: [0.5, 0.42, 0.34], bits: [0.4, 0.3, 0.2], puffs: 3, chips: 0, sparks: 0, size: 0.7, mark: null },
+  // cloth and padding of a fighter: seen from afar, so that one knows that it was a hit
+  flesh: { dust: [0.74, 0.66, 0.55], bits: [0.62, 0.53, 0.4], puffs: 6, chips: 5, sparks: 0, size: 0.95, mark: null },
 };
 export const markOf = (surface: number): number | null => RECIPES[surfaceName(surface)].mark;
 
@@ -53,6 +54,12 @@ export function hitDust(surface: number, p: V3, n: V3, dir: V3, light: RGB, r: R
   for (let i = some(q.chips); i > 0; i--) add({ kind: KIND.CHIP, p: at, v: away(around(out, 0.85, r), r.range(50, 210)), size: r.range(0.16, 0.5) * (0.6 + q.size * 0.4), life: r.range(0.7, 1.8), color: times(q.bits, light, r.range(0.7, 1.15)), alpha: 1, gravity: 1, drag: 0.6, spin: r.range(-18, 18), rise: 0, floor });
   for (let i = some(q.sparks); i > 0; i--) add({ kind: KIND.STREAK, p: at, v: away(around(back, 0.7, r), r.range(160, 620)), size: r.range(0.07, 0.15), life: r.range(0.12, 0.4), color: times([1, 0.62, 0.26], [1, 1, 1], r.range(9, 26)), alpha: 0, gravity: 0.8, drag: 2, trail: 0.024, rise: 0 });
   if (q.sparks > 5) add({ kind: KIND.GLOW, p: at, size: 3.2, grow: 10, life: 0.07, color: [9, 5.6, 2.6], alpha: 0, rise: 0 });
+}
+
+/** A bullet rings a helmet: sparks fly back from it, and for a moment it shines like a star. */
+export function helmet(p: V3, n: V3, dir: V3, r: Rng, much: number, add: Add): void {
+  const k = -2 * dot(dir, n), back = norm(v3(dir.x + n.x * k, dir.y + n.y * k, dir.z + n.z * k + 0.25)), at = v3(p.x + n.x, p.y + n.y, p.z + n.z); add({ kind: KIND.GLOW, p: at, size: 7, grow: 46, life: 0.09, color: [26, 19, 9], alpha: 0, rise: 0 });
+  for (let i = Math.max(6, Math.round(18 * much)); i > 0; i--) { const d = around(back, 0.9, r), s = r.range(150, 560); add({ kind: KIND.STREAK, p: at, v: v3(d.x * s, d.y * s, d.z * s), size: r.range(0.13, 0.24), life: r.range(0.16, 0.42), color: times([1, 0.7, 0.3], [1, 1, 1], r.range(14, 34)), alpha: 0, gravity: 0.9, drag: 2.2, trail: 0.03, rise: 0 }); }
 }
 
 /** Water that jumps up where something goes in; `power` 1 is a rifle bullet. Every drop is gone when it meets the surface again. */

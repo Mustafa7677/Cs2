@@ -3,7 +3,7 @@ import { Rng } from '../Engine/random.ts';
 import { Cases } from '../Effects/cases.ts';
 import { Marks, MARK } from '../Effects/marks.ts';
 import { KIND, Particles, type Grain } from '../Effects/particles.ts';
-import { bolt, breakPane, embers, erupt, explode, glare, hitDust, Loose, markOf, smash, splash, wick } from '../Effects/recipes.ts';
+import { bolt, breakPane, embers, erupt, explode, glare, helmet, hitDust, Loose, markOf, smash, splash, wick } from '../Effects/recipes.ts';
 import { hazeOf } from '../Effects/haze.ts';
 import { Cloud } from '../Game/smoke.ts';
 import { weapon } from '../Weapons/defs.ts';
@@ -103,4 +103,10 @@ describe('water that is hit', () => {
     const r = new Ripples(3), of = (i: number): number[] => [...r.data.slice(i * 4, i * 4 + 4)]; r.add(1, 2, 0.5); expect(of(0)).toEqual([1, 2, 0, 0.5]); r.step(0.5); expect(of(0)[2]).toBeCloseTo(0.5, 5); expect(of(0)[3]).toBe(0.5);
     r.step(Ripples.LIFE); expect(of(0)[3]).toBe(0); r.add(5, 5, 1); r.step(0.1); r.add(6, 6, 1); r.add(7, 7, 1); r.add(8, 8, 1); const xs = [0, 1, 2].map((i) => of(i)[0]); expect(xs.sort()).toEqual([6, 7, 8]); r.clear(); expect(Math.max(...[0, 1, 2].map((i) => of(i)[3]!))).toBe(0);
   });
+});
+
+describe('a bullet that meets a helmet', () => {
+  const list = (much = 1): { kind?: number; v?: V3; p?: V3; color?: readonly number[]; life?: number }[] => { const l: { kind?: number; v?: V3; p?: V3; color?: readonly number[]; life?: number }[] = []; helmet(v3(0, 0, 64), v3(-1, 0, 0), v3(1, 0, 0), new Rng(3), much, (x) => l.push(x)); return l; };
+  it('throws sparks back to whoever has fired and shines for a moment', () => { const l = list(), sparks = l.filter((x) => x.kind === KIND.STREAK), shine = l.filter((x) => x.kind === KIND.GLOW); expect(sparks.length).toBeGreaterThan(12); expect(sparks.filter((x) => x.v!.x < 0).length).toBeGreaterThan(sparks.length * 0.8); expect(shine).toHaveLength(1); expect(shine[0]!.life).toBeLessThan(0.2); });
+  it('does so on weak machines too', () => { expect(list(0.2).filter((x) => x.kind === KIND.STREAK).length).toBeGreaterThanOrEqual(6); });
 });

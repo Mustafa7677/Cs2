@@ -14,11 +14,13 @@ const CAUSES: Readonly<Record<Cause, SignName>> = { fallen: 'skull', time: 'cloc
 const cell = (text: string | number, kind = ''): HTMLElement => el('td', kind, String(text));
 
 export class BoardView {
-  readonly root = el('section', 'board'); private was = '';
+  readonly root = el('section', 'board'); private was = ''; private tail: HTMLElement | null = null;
+  /** What stands below the table. */
+  set below(e: HTMLElement | null) { if (e === this.tail) return; this.tail = e; this.clear(); }
   /** Draws it anew the next time in any case. */
   clear(): void { this.was = ''; }
   private changed(...all: unknown[]): boolean { const now = JSON.stringify(all); if (now === this.was) return false; this.was = now; return true; }
-  private fill(f: Frame, ...inside: HTMLElement[]): void { this.root.replaceChildren(...(f.head || f.note || f.foot ? [el('header', '', el('h2', f.won ? 'won' : '', f.head), f.foot ? el('p', 'foot', f.foot) : null, el('span', '', f.note))] : []), ...inside); }
+  private fill(f: Frame, ...inside: HTMLElement[]): void { this.root.replaceChildren(...(f.head || f.note || f.foot ? [el('header', '', el('h2', f.won ? 'won' : '', f.head), f.foot ? el('p', 'foot', f.foot) : null, el('span', '', f.note))] : []), ...inside, ...(this.tail ? [this.tail] : [])); }
 
   siege(b: Board, f: Frame): void {
     if (!this.changed(b, f)) return; this.root.className = 'board rounds'; const strip = el('ol', 'past', ...b.cells.map(({ past: p, turn }) => { const e = el('li', p ? sideOf(p.side) : '', p ? sign(CAUSES[p.cause]) : null); e.classList.toggle('turn', turn); return e; })); strip.style.setProperty('--n', String(b.cells.length));

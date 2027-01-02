@@ -14,7 +14,7 @@ import { EyeTrack } from '../Player/eye.ts';
 import type { LayerOf } from '../Rendering/meshBuffers.ts';
 import type { CameraState, GameRenderer } from '../Rendering/renderer.ts';
 import { ViewRig } from '../Rendering/viewRig.ts';
-import { inHand, zoomFov, type ArmsEvent } from '../Weapons/arms.ts';
+import { inHand, skinOf, zoomFov, type ArmsEvent } from '../Weapons/arms.ts';
 import { Quake } from './quake.ts';
 
 /** Vertical angle of the picture of the weapon. */
@@ -73,7 +73,7 @@ export class FirstPerson {
   }
   /** The weapon stays out of the picture while the eye is at the scope. */
   get armsVisible(): boolean { return this.scope < 0.6 && this.p.dead <= 0; }
-  draw(): void { const c = this.cam; this.g.lightObject(this.rig.gloveMat, c.x, c.y, c.z); this.g.lightObject(this.rig.gunMat, c.x, c.y, c.z); this.rig.wear(this.p.look); this.rig.draw(this.xf, this.hands.vm.hands, this.hands.vm.partAt, this.left); }
+  draw(): void { const c = this.cam; this.g.lightObject(this.rig.gloveMat, c.x, c.y, c.z); this.g.lightObject(this.rig.gunMat, c.x, c.y, c.z); this.rig.wear(this.p.look); this.rig.adorn((id) => skinOf(this.p.arms, id)); this.rig.draw(this.xf, this.hands.vm.hands, this.hands.vm.partAt, this.left); }
 
   /** World place of a point of the weapon such that it appears where the weapon is drawn, although both pictures have different angles. */
   private place(p: readonly number[], depth: number): V3 {

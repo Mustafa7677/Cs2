@@ -30,6 +30,9 @@ describe('a sound on its way', () => {
   it('is no reason to wait when the device sleeps', () => { const m = new Mixer(new Shelf(hire), false); m.play(shot); (m.ctx as { state: string }).state = 'suspended'; give('dry'); expect(sources).toEqual([]); });
   it('of a string is struck if its time has not come yet', () => { const m = new Mixer(new Shelf(hire), false), n = { at: 0, string: 0, rate: 1, gain: 1 }; m.note(n, 5.2); m.note(n, 7); time = 6; give('string:0'); expect(sources.flatMap((s) => s.started)).toEqual([[7]]); });
 
+  it('of the music comes in its time, and a piece fades on its own place', () => {
+    const m = new Mixer(new Shelf(hire), false), one = m.stage(), two = m.stage(), b = { at: 0, key: 'drum:skin', rate: 1.2, gain: 0.5 }; expect(one).not.toBe(two); m.beat(b, 5.2, one); m.beat(b, 7, two); time = 6; give('drum:skin'); expect(sources.flatMap((s) => s.started)).toEqual([[7]]); expect((sources.at(-1)!.playbackRate as unknown as Knob).value).toBe(1.2); m.hush(one); expect((one as unknown as Piece).gain.goals).toEqual([0]); expect((two as unknown as Piece).gain.goals).toEqual([]);
+  });
   it('without an end begins when it is there', () => { const m = new Mixer(new Shelf(hire), false), l = m.loop('water' as AmbienceKind, 2, v3(1, 2, 3), 500, 0.4); m.muffle(l, true); expect(sources[0]!.started).toEqual([]); give('air:water', 5); expect(sources[0]!.started).toHaveLength(1); expect(sources[0]!.started[0]![1], 'somewhere in the middle').toBeCloseTo(2.74); l.stop(); expect(sources[0]!.stopped).toBe(1); });
   it('that has been called off does not begin any more', () => { const m = new Mixer(new Shelf(hire), false), l = m.loop('fire' as AmbienceKind, 2, null, 0, 0.4); expect(() => l.stop()).not.toThrow(); give('air:fire', 5); expect(sources[0]!.started).toEqual([]); });
 

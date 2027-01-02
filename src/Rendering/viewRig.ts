@@ -25,9 +25,9 @@ export class ViewRig {
   readonly arms: Record<'r' | 'l', ArmRig> = { r: new ArmRig('r'), l: new ArmRig('l') };
   readonly gloveMat: THREE.RawShaderMaterial; gunMat: THREE.RawShaderMaterial;
   /** Sleeves and gloves of both sides; those of one are shown. */ private pairs = new Map<Look, Partial<Record<'r' | 'l', THREE.Mesh>>>(); worn: Look = 'att';
-  private guns = new Map<string, PartGeometry>(); gun: PartMeshes | null = null; private layer: LayerOf; private weapon = '';
+  private guns = new Map<string, PartGeometry>(); gun: PartMeshes | null = null; private layer: LayerOf; private mats: MaterialSet; private weapon = '';
   constructor(mats: MaterialSet, layer: LayerOf) {
-    this.layer = layer; this.group.matrixAutoUpdate = false; const D = { VIEWMODEL: 1, NO_FOG: 1 };
+    this.layer = layer; this.mats = mats; this.group.matrixAutoUpdate = false; const D = { VIEWMODEL: 1, NO_FOG: 1 };
     this.gloveMat = skinMaterial(mats, this.bones, 0, D); this.gunMat = mats.objectMaterial(D);
   }
   /** Keeps the sleeves and gloves of a side ready. */
@@ -44,7 +44,10 @@ export class ViewRig {
     if (this.weapon === (id ?? '')) return; if (this.gun) this.group.remove(this.gun.group); this.gun = null; this.weapon = id ?? ''; if (!id) return;
     this.gun = new PartMeshes(this.shape(id), this.gunMat); this.group.add(this.gun.group);
   }
-  private shape(id: string): PartGeometry { let g = this.guns.get(id); if (!g) { g = partGeometry(weaponModel(id, 0), this.layer); this.guns.set(id, g); } return g; }
+  /** The finish on the weapon; `of` tells it for the one that is shown. */
+  adorn(of: (gun: string) => string | null): void { this.mats.ornaments.put(this.gunMat, this.weapon, of(this.weapon)); }
+  /** The parts of a weapon on the graphics card; they are built once. */
+  shape(id: string): PartGeometry { let g = this.guns.get(id); if (!g) { g = partGeometry(weaponModel(id, 0), this.layer); this.guns.set(id, g); } return g; }
   /** Builds what will come into the hands all of a sudden. */
   prepare(...ids: string[]): void { for (const id of ids) this.shape(id); }
   set weaponMaterial(m: THREE.RawShaderMaterial) { this.gunMat = m; if (this.gun) this.gun.material = m; }

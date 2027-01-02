@@ -19,6 +19,6 @@ log(baked ? 'baked light' : 'no baked light');
 g.setLevel(map, baked, arrays); new GlassView(g, map, new Ripples(RINGS).data); new SignView(g, map); log('level');
 const show = (v: number[]): void => { g.post.cut(); for (let i = 0; i < Number(q.get('frames') ?? 2); i++) g.render({ x: v[0]!, y: v[1]!, z: v[2]!, yaw: v[3] ?? 0, pitch: v[4] ?? 0, roll: 0, fov: v[5] ?? Number(q.get('fov') ?? 73.74), viewFov: 54 }, 0.5, false); };
 show([x, y, z, yaw, pitch ?? 0]);
-(window as unknown as { __view: (s: string) => void }).__view = (s) => show(s.split(',').map(Number));
+(window as unknown as { __view: (s: string) => void }).__view = (s) => show(s.split(',').map(Number)); (window as unknown as { __g: GameRenderer }).__g = g;
 log(`frame, ${g.info.calls} calls, ${g.info.triangles} triangles, chunks ${g.world!.stats.chunks}, props ${g.world!.stats.props}`);
 (window as unknown as { __ready: boolean }).__ready = true;

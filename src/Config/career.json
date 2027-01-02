@@ -1,0 +1,101 @@
+{
+  "meta": { "description": "What is earned by playing: experience, levels, rank, tasks of the day, medals, finishes of weapons. Nothing of it changes how the weapons shoot.", "gameVersion": "own" },
+  "xp": {
+    "kill": { "value": 10, "unit": "xp", "source": "own", "confidence": "DESIGN", "note": "For bringing down an enemy." },
+    "head": { "value": 5, "unit": "xp", "source": "own", "confidence": "DESIGN", "note": "More for a hit in the head." },
+    "assist": { "value": 4, "unit": "xp", "source": "own", "confidence": "DESIGN" },
+    "once": { "value": 2, "unit": "", "source": "own", "confidence": "DESIGN", "note": "So many times more where nobody comes back before the next round." },
+    "round": { "value": 10, "unit": "xp", "source": "own", "confidence": "DESIGN", "note": "For a round that is won." },
+    "star": { "value": 15, "unit": "xp", "source": "own", "confidence": "DESIGN", "note": "For being the best of a round." },
+    "plant": { "value": 15, "unit": "xp", "source": "own", "confidence": "DESIGN" },
+    "defusal": { "value": 25, "unit": "xp", "source": "own", "confidence": "DESIGN" },
+    "end": { "value": 40, "unit": "xp", "source": "own", "confidence": "DESIGN", "note": "For playing a match to its end, and as much again per ten minutes." },
+    "win": { "value": 80, "unit": "xp", "source": "own", "confidence": "DESIGN" },
+    "task": { "value": 200, "unit": "xp", "source": "own", "confidence": "DESIGN" },
+    "day": { "value": 300, "unit": "xp", "source": "own", "confidence": "DESIGN", "note": "When all three tasks of a day are done." }
+  },
+  "strength": { "value": [0.6, 0.85, 1, 1.25], "unit": "", "source": "own", "confidence": "DESIGN", "note": "What is earned against bots of each strength, as a share." },
+  "level": {
+    "first": { "value": 300, "unit": "xp", "source": "own", "confidence": "DESIGN", "note": "A short competitive match brings about 450, so the second level comes with the first match." },
+    "more": { "value": 75, "unit": "xp", "source": "own", "confidence": "DESIGN", "note": "Each level asks for so much more than the last one: 12 matches to level 10, 41 to level 20." },
+    "most": { "value": 3000, "unit": "xp", "source": "own", "confidence": "DESIGN" }
+  },
+  "rank": {
+    "start": { "value": 400, "unit": "", "source": "own", "confidence": "DESIGN" },
+    "placing": { "value": 3, "unit": "matches", "source": "own", "confidence": "DESIGN", "note": "So many matches are needed before a rank is told; they count three times." },
+    "step": { "value": 48, "unit": "", "source": "own", "confidence": "DESIGN", "note": "Most that a full match can change; a short one counts two thirds of it." },
+    "leave": { "value": 3, "unit": "rounds", "source": "own", "confidence": "DESIGN", "note": "From so many rounds on a match counts as lost for whoever leaves it while the others are ahead." },
+    "bots": { "value": [450, 850, 1350, 2000], "unit": "", "source": "own", "confidence": "DESIGN", "note": "How strong a side of bots of each strength is taken to be." }
+  },
+  "ranks": [
+    { "from": 0, "name": { "kk": "Жас сарбаз", "ru": "Новобранец", "en": "Recruit" } },
+    { "from": 300, "name": { "kk": "Сарбаз", "ru": "Боец", "en": "Soldier" } },
+    { "from": 500, "name": { "kk": "Мерген", "ru": "Стрелок", "en": "Marksman" } },
+    { "from": 700, "name": { "kk": "Онбасы", "ru": "Десятник", "en": "Leader of ten" } },
+    { "from": 900, "name": { "kk": "Елубасы", "ru": "Полусотник", "en": "Leader of fifty" } },
+    { "from": 1100, "name": { "kk": "Жүзбасы", "ru": "Сотник", "en": "Leader of a hundred" } },
+    { "from": 1300, "name": { "kk": "Мыңбасы", "ru": "Тысячник", "en": "Leader of a thousand" } },
+    { "from": 1500, "name": { "kk": "Түменбасы", "ru": "Темник", "en": "Leader of ten thousand" } },
+    { "from": 1700, "name": { "kk": "Батыр", "ru": "Батыр", "en": "Batyr" } },
+    { "from": 1900, "name": { "kk": "Бас батыр", "ru": "Главный батыр", "en": "Chief batyr" } },
+    { "from": 2150, "name": { "kk": "Қолбасшы", "ru": "Полководец", "en": "Commander" } },
+    { "from": 2400, "name": { "kk": "Аңыз", "ru": "Легенда", "en": "Legend" } }
+  ],
+  "medals": [
+    { "id": "fighter", "deed": "kills", "steps": [100, 1000, 5000], "name": { "kk": "Жауынгер", "ru": "Воин", "en": "Warrior" }, "line": { "kk": "{0} қарсыласты құлату", "ru": "Свалить соперников: {0}", "en": "Bring down {0} rivals" } },
+    { "id": "aim", "deed": "heads", "steps": [50, 400, 2000], "name": { "kk": "Дәл көз", "ru": "Точный глаз", "en": "Sharp eye" }, "line": { "kk": "Басынан атып {0} рет құлату", "ru": "Попаданий в голову насмерть: {0}", "en": "{0} falls by a headshot" } },
+    { "id": "victor", "deed": "wins", "steps": [5, 40, 200], "name": { "kk": "Жеңімпаз", "ru": "Победитель", "en": "Victor" }, "line": { "kk": "{0} матч жеңу", "ru": "Выиграть матчей: {0}", "en": "Win {0} matches" } },
+    { "id": "star", "deed": "stars", "steps": [10, 80, 400], "name": { "kk": "Раунд үздігі", "ru": "Лучший в раунде", "en": "Best of the round" }, "line": { "kk": "Раундтың ең үздігі болу: {0} рет", "ru": "Стать лучшим в раунде: {0}", "en": "Be the best of a round {0} times" } },
+    { "id": "ace", "deed": "aces", "steps": [1, 8, 40], "name": { "kk": "Бесеуін де", "ru": "Все пятеро", "en": "All five" }, "line": { "kk": "Бір раундта бес қарсыласты құлату: {0} рет", "ru": "Свалить пятерых за раунд: {0}", "en": "Bring down five in one round: {0}" } },
+    { "id": "alone", "deed": "clutches", "steps": [1, 10, 50], "name": { "kk": "Жалғыз батыр", "ru": "Один в поле воин", "en": "Last one standing" }, "line": { "kk": "Жалғыз қалып, екі не одан көп қарсыластан жеңу: {0} рет", "ru": "Выиграть раунд одному против двоих и больше: {0}", "en": "Win a round alone against two or more: {0}" } },
+    { "id": "herald", "deed": "plants", "steps": [10, 80, 400], "name": { "kk": "Бомбашы", "ru": "Подрывник", "en": "Bomb carrier" }, "line": { "kk": "{0} рет бомба қою", "ru": "Установить бомбу: {0}", "en": "Plant the bomb {0} times" } },
+    { "id": "calm", "deed": "defusals", "steps": [5, 40, 200], "name": { "kk": "Салқын қан", "ru": "Хладнокровие", "en": "Cold blood" }, "line": { "kk": "{0} рет бомба өшіру", "ru": "Обезвредить бомбу: {0}", "en": "Defuse the bomb {0} times" } },
+    { "id": "blade", "deed": "blade", "steps": [3, 25, 120], "name": { "kk": "Қанжар ұшы", "ru": "Остриё кинжала", "en": "Point of the dagger" }, "line": { "kk": "Қанжармен {0} қарсыласты құлату", "ru": "Свалить кинжалом: {0}", "en": "Bring down {0} with the dagger" } },
+    { "id": "blast", "deed": "blast", "steps": [10, 75, 300], "name": { "kk": "От пен түтін", "ru": "Огонь и дым", "en": "Fire and smoke" }, "line": { "kk": "Гранатамен {0} қарсыласты құлату", "ru": "Свалить гранатами: {0}", "en": "Bring down {0} with grenades" } },
+    { "id": "eagle", "deed": "sniper", "steps": [25, 250, 1200], "name": { "kk": "Бүркіт көз", "ru": "Глаз беркута", "en": "Eagle eye" }, "line": { "kk": "Мерген мылтығымен {0} қарсыласты құлату", "ru": "Свалить из снайперской винтовки: {0}", "en": "Bring down {0} with sniper rifles" } },
+    { "id": "pocket", "deed": "pistol", "steps": [25, 250, 1200], "name": { "kk": "Тапанша шебері", "ru": "Мастер пистолета", "en": "Pistol master" }, "line": { "kk": "Тапаншамен {0} қарсыласты құлату", "ru": "Свалить из пистолета: {0}", "en": "Bring down {0} with pistols" } },
+    { "id": "walls", "deed": "walls", "steps": [5, 40, 200], "name": { "kk": "Қабырға арты", "ru": "Сквозь стену", "en": "Through the wall" }, "line": { "kk": "Қабырға арқылы {0} қарсыласты құлату", "ru": "Свалить сквозь стену: {0}", "en": "Bring down {0} through a wall" } },
+    { "id": "race", "deed": "races", "steps": [1, 10, 50], "name": { "kk": "Бәйге аты", "ru": "Скакун байги", "en": "Racehorse" }, "line": { "kk": "Қару жарысын {0} рет жеңу", "ru": "Победить в гонке вооружений: {0}", "en": "Win the arms race {0} times" } },
+    { "id": "road", "count": "towns", "steps": [2, 4, 6], "name": { "kk": "Жібек жолы", "ru": "Шёлковый путь", "en": "Silk Road" }, "line": { "kk": "{0} қалада матч жеңу", "ru": "Победить в разных городах: {0}", "en": "Win a match in {0} towns" } },
+    { "id": "row", "count": "streak", "steps": [5, 10, 20], "name": { "kk": "Тоқтаусыз", "ru": "Без остановки", "en": "Unstoppable" }, "line": { "kk": "Құламай {0} қарсыласты қатар құлату", "ru": "Свалить подряд, не падая: {0}", "en": "Bring down {0} in a row without falling" } },
+    { "id": "diligent", "deed": "tasks", "steps": [6, 45, 200], "name": { "kk": "Еңбекқор", "ru": "Трудяга", "en": "Diligent" }, "line": { "kk": "{0} күнделікті тапсырма орындау", "ru": "Выполнить заданий дня: {0}", "en": "Complete {0} daily tasks" } }
+  ],
+  "tasks": [
+    [
+      { "id": "kills", "deed": "kills", "of": 20, "line": { "kk": "{0} қарсыласты құлатыңыз", "ru": "Свалите соперников: {0}", "en": "Bring down {0} rivals" } },
+      { "id": "heads", "deed": "heads", "of": 6, "line": { "kk": "{0} қарсыласты басынан атып құлатыңыз", "ru": "Свалите выстрелом в голову: {0}", "en": "Bring down {0} with a headshot" } },
+      { "id": "assists", "deed": "assists", "of": 4, "line": { "kk": "Серігіңізге {0} рет көмектесіңіз", "ru": "Помогите свалить соперника: {0}", "en": "Help to bring down {0} rivals" } },
+      { "id": "walls", "deed": "walls", "of": 1, "line": { "kk": "Қабырға арқылы {0} қарсыласты құлатыңыз", "ru": "Свалите сквозь стену: {0}", "en": "Bring down {0} through a wall" } }
+    ],
+    [
+      { "id": "rifle", "deed": "rifle", "of": 12, "line": { "kk": "Автоматпен {0} қарсыласты құлатыңыз", "ru": "Свалите из автомата: {0}", "en": "Bring down {0} with rifles" } },
+      { "id": "smg", "deed": "smg", "of": 8, "line": { "kk": "Пистолет-пулеметпен {0} қарсыласты құлатыңыз", "ru": "Свалите из пистолета-пулемёта: {0}", "en": "Bring down {0} with submachine guns" } },
+      { "id": "pistol", "deed": "pistol", "of": 6, "line": { "kk": "Тапаншамен {0} қарсыласты құлатыңыз", "ru": "Свалите из пистолета: {0}", "en": "Bring down {0} with pistols" } },
+      { "id": "sniper", "deed": "sniper", "of": 5, "line": { "kk": "Мерген мылтығымен {0} қарсыласты құлатыңыз", "ru": "Свалите из снайперской винтовки: {0}", "en": "Bring down {0} with sniper rifles" } },
+      { "id": "shotgun", "deed": "shotgun", "of": 4, "line": { "kk": "Бытыра мылтығымен {0} қарсыласты құлатыңыз", "ru": "Свалите из дробовика: {0}", "en": "Bring down {0} with shotguns" } },
+      { "id": "blast", "deed": "blast", "of": 2, "line": { "kk": "Гранатамен {0} қарсыласты құлатыңыз", "ru": "Свалите гранатой: {0}", "en": "Bring down {0} with grenades" } },
+      { "id": "blade", "deed": "blade", "of": 1, "line": { "kk": "Қанжармен {0} қарсыласты құлатыңыз", "ru": "Свалите кинжалом: {0}", "en": "Bring down {0} with the dagger" } }
+    ],
+    [
+      { "id": "rounds", "deed": "roundsWon", "of": 6, "line": { "kk": "Бомба режимінде {0} раунд жеңіңіз", "ru": "Выиграйте раундов с бомбой: {0}", "en": "Win {0} rounds with the bomb" } },
+      { "id": "plants", "deed": "plants", "of": 2, "line": { "kk": "Бомбаны {0} рет қойыңыз", "ru": "Установите бомбу: {0}", "en": "Plant the bomb {0} times" } },
+      { "id": "matches", "deed": "matches", "of": 2, "line": { "kk": "{0} матчты соңына дейін ойнаңыз", "ru": "Доиграйте матчей до конца: {0}", "en": "Play {0} matches to the end" } },
+      { "id": "stars", "deed": "stars", "of": 2, "line": { "kk": "{0} рет раундтың үздігі болыңыз", "ru": "Станьте лучшим в раунде: {0}", "en": "Be the best of a round {0} times" } },
+      { "id": "wins", "deed": "wins", "of": 1, "line": { "kk": "{0} матч жеңіңіз", "ru": "Выиграйте матчей: {0}", "en": "Win {0} matches" } }
+    ]
+  ],
+  "finishes": [
+    { "id": "qoshqar", "need": { "level": 2 }, "name": { "kk": "Қошқармүйіз", "ru": "Бараний рог", "en": "Ram's horn" } },
+    { "id": "dala", "need": { "level": 4 }, "name": { "kk": "Дала", "ru": "Степь", "en": "Steppe" } },
+    { "id": "alasha", "need": { "level": 6 }, "name": { "kk": "Алаша", "ru": "Алаша", "en": "Alasha rug" } },
+    { "id": "kumbez", "need": { "level": 8 }, "name": { "kk": "Көк күмбез", "ru": "Синий купол", "en": "Blue dome" } },
+    { "id": "tuie", "need": { "level": 11 }, "name": { "kk": "Түйетабан", "ru": "След верблюда", "en": "Camel track" } },
+    { "id": "barys", "need": { "level": 14 }, "name": { "kk": "Ақ барыс", "ru": "Снежный барс", "en": "Snow leopard" } },
+    { "id": "kumis", "need": { "level": 18 }, "name": { "kk": "Күміс", "ru": "Серебро", "en": "Silver" } },
+    { "id": "kilem", "need": { "level": 23 }, "name": { "kk": "Кілем", "ru": "Ковёр", "en": "Carpet" } },
+    { "id": "ot", "need": { "level": 30 }, "name": { "kk": "Жалын", "ru": "Пламя", "en": "Flame" } },
+    { "id": "aspan", "need": { "tasks": 21 }, "name": { "kk": "Аспан", "ru": "Небо", "en": "Sky" } },
+    { "id": "batyr", "need": { "rank": 8 }, "name": { "kk": "Батыр сауыты", "ru": "Доспех батыра", "en": "Batyr's armor" } },
+    { "id": "altyn", "need": { "gun": 100 }, "name": { "kk": "Алтын адам", "ru": "Золотой человек", "en": "Golden man" } }
+  ]
+}

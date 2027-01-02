@@ -16,24 +16,36 @@ float lum(vec3 c){ return dot(c,vec3(.2126,.7152,.0722)); }
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
 vec2 octEnc(vec3 n){ n/=abs(n.x)+abs(n.y)+abs(n.z); if(n.z<0.) n.xy=(1.-abs(n.yx))*vec2(n.x>=0.?1.:-1.,n.y>=0.?1.:-1.); return n.xy*.5+.5; }
 vec3 octDec(vec2 f){ f=f*2.-1.; vec3 n=vec3(f,1.-abs(f.x)-abs(f.y)); float t=max(-n.z,0.); n.x+=n.x>=0.?-t:t; n.y+=n.y>=0.?-t:t; return normalize(n); }
-const vec2 PD[16]=vec2[16](vec2(-.94,-.40),vec2(.95,-.77),vec2(-.09,-.93),vec2(.34,.29),vec2(-.92,.46),vec2(-.82,-.88),vec2(-.38,.28),vec2(.97,.76),vec2(.44,-.97),vec2(.54,-.47),vec2(-.26,-.42),vec2(.79,.19),vec2(-.24,.99),vec2(-.81,.91),vec2(.20,.79),vec2(.14,-.14));
-float shadowAt(vec3 p,vec3 ng,float dither){
+// Share of a patch of the shadow map that the sun reaches, smooth and without grain: a tent over 3, 5 or 7 points out of 4, 9 or 16 looks between the points (after I. Castano).
+#if SHADOW_TAPS<6
+#define PCF_N 2
+#elif SHADOW_TAPS<16
+#define PCF_N 3
+#else
+#define PCF_N 4
+#endif
+float pcf(sampler2DShadow m,vec3 q,float px){
+  vec2 uv=q.xy/px, b=floor(uv+.5), s=uv+.5-b; b-=.5;
+  #if PCF_N==2
+  vec2 w[2]=vec2[2](3.-2.*s,1.+2.*s), u[2]=vec2[2]((2.-s)/w[0]-1.,s/w[1]+1.); const float K=1./16.;
+  #elif PCF_N==3
+  vec2 w[3]=vec2[3](4.-3.*s,vec2(7.),1.+3.*s), u[3]=vec2[3]((3.-2.*s)/w[0]-2.,(3.+s)/7.,s/w[2]+2.); const float K=1./144.;
+  #else
+  vec2 w[4]=vec2[4](6.-5.*s,28.-11.*s,17.+11.*s,1.+5.*s), u[4]=vec2[4]((5.-4.*s)/w[0]-3.,(16.-4.*s)/w[1]-1.,(5.+7.*s)/w[2]+1.,s/w[3]+3.); const float K=1./2704.;
+  #endif
+  float t=0.; for(int y=0;y<PCF_N;y++) for(int x=0;x<PCF_N;x++) t+=w[x].x*w[y].y*texture(m,vec3((b+vec2(u[x].x,u[y].y))*px,q.z)); return t*K;
+}
+float shadowAt(vec3 p,vec3 ng){
   float nl=dot(ng,uSunDir); if(nl<=0.) return 0.;
   float s=1.;
   if(uShadowP.w>.5){
     vec3 q=(uShadowMat*vec4(p+ng*uShadowP.y*(1.+1.6*(1.-nl)),1.)).xyz;
-    if(all(greaterThan(q.xy,vec2(0.)))&&all(lessThan(q.xy,vec2(1.)))){
-      float a=dither*6.2831853, c=cos(a), n=sin(a); mat2 r=mat2(c,n,-n,c)*(uShadowP.x*uShadowP.z); float t=0.; float z=q.z-.00012;
-      for(int i=0;i<SHADOW_TAPS;i++) t+=texture(uShadowMap,vec3(q.xy+r*PD[i],z));
-      s=t/float(SHADOW_TAPS);
-    }
+    if(all(greaterThan(q.xy,vec2(0.)))&&all(lessThan(q.xy,vec2(1.)))) s=pcf(uShadowMap,vec3(q.xy,q.z-.00012),uShadowP.x);
   }
   if(uDynP.w>.5&&s>0.){
     vec3 q=(uDynMat*vec4(p+ng*uDynP.y*1.4,1.)).xyz;
     if(all(greaterThan(q,vec3(.002)))&&all(lessThan(q,vec3(.998)))){
-      float a=dither*6.2831853, c=cos(a), n=sin(a); mat2 r=mat2(c,n,-n,c)*(uDynP.x*uDynP.z); float t=0.;
-      for(int i=0;i<8;i++) t+=texture(uDynMap,vec3(q.xy+r*PD[i*2],q.z-.0008));
-      vec2 e=abs(q.xy*2.-1.); s*=mix(t/8.,1.,smoothstep(.85,.99,max(e.x,e.y)));
+      vec2 e=abs(q.xy*2.-1.); s*=mix(pcf(uDynMap,vec3(q.xy,q.z-.0008),uDynP.x),1.,smoothstep(.85,.99,max(e.x,e.y)));
     }
   }
   return s;
@@ -45,15 +57,15 @@ vec3 fSch(vec3 f0,float vh){ float k=pow(1.-vh,5.); return f0+(1.-f0)*k*sat(50.*
 struct Surf { vec3 alb; vec3 n; vec3 ng; float r; float m; float ao; vec3 E; float probe; float trans; vec3 emit; float sun; };
 vec3 envAt(vec3 R,float rough,float probe){ if(uEnvP.y<.5) return mix(uFogCol.rgb*.6,uFogCol.rgb,.5+.5*R.z); vec2 u=octEnc(R); float s=uEnvP.w; u=(u*(s-2.)+1.)/s; float f=rough*(uEnvP.x-1.),a=floor(f); return mix(textureLod(uEnvTex,vec3(u,probe*uEnvP.x+a),0.).rgb,textureLod(uEnvTex,vec3(u,probe*uEnvP.x+min(a+1.,uEnvP.x-1.)),0.).rgb,f-a); }
 /** Full lighting. Alpha is the share of ambient light, which the screen-space occlusion pass is allowed to darken. */
-vec4 shade(Surf s,vec3 p,float dither){
+vec4 shade(Surf s,vec3 p){
   vec3 V=normalize(uCam-p), N=s.n; float nv=abs(dot(N,V))+1e-4; vec3 f0=mix(vec3(.04),s.alb,s.m), dif=s.alb*(1.-s.m); float a=max(s.r*s.r,.003);
   vec3 dirL=vec3(0.);
   float nl=dot(N,uSunDir); float sh=0.;
   if(s.sun>0.&&(nl>0.||s.trans>0.)){
     #ifdef VIEWMODEL
-    sh=s.sun*shadowAt(mix(uCam,p,.3),uSunDir,dither); // looked up close to the eye, where there is never a wall
+    sh=s.sun*shadowAt(mix(uCam,p,.3),uSunDir); // looked up close to the eye, where there is never a wall
     #else
-    sh=shadowAt(p,s.trans>0.?(dot(s.ng,uSunDir)<0.?-s.ng:s.ng):s.ng,dither)*s.sun;
+    sh=shadowAt(p,s.trans>0.?(dot(s.ng,uSunDir)<0.?-s.ng:s.ng):s.ng)*s.sun;
     #endif
     if(nl>0.){ vec3 H=normalize(V+uSunDir); float nh=sat(dot(N,H)),vh=sat(dot(V,H)); vec3 F=s.trans>0.?f0*.6:fSch(f0,vh); /* leaves share the normal of their whole clump: a mirror at a flat angle would turn it white */ dirL+=(dif/PI*(1.-F)+min(dGGX(nh,a)*vSmith(nv,nl,a),24.)*F)*uSunCol*(nl*sh); }
     if(s.trans>0.) dirL+=dif/PI*s.trans*uSunCol*sh*(max(0.,-nl)*.8+pow(sat(dot(-V,uSunDir)),4.)*.9)*vec3(1.05,1.1,.5);
@@ -91,14 +103,14 @@ in vec3 vP; in vec3 vN; in vec3 vT; in vec2 vUv; in vec2 vLm; in vec4 vEdge; fla
 uniform sampler2D uLm0,uLm1; uniform float uLmOn; layout(location=0) out vec4 o;
 void main(){
   vec3 N=normalize(vN), T=normalize(vT), Bt=cross(N,T); vec3 Vw=uCam-vP; float dist=length(Vw); vec3 V=Vw/dist; float l=floor(vInfo.x*255.+.5), l2=floor(vInfo.y*255.+.5), wear=vInfo.z;
-  float tile=uTile[int(l)]; vec2 uv=vUv/tile, dx=dFdx(uv), dy=dFdy(uv); float dit=ign(gl_FragCoord.xy);
+  float tile=uTile[int(l)]; vec2 uv=vUv/tile, dx=dFdx(uv), dy=dFdy(uv);
   vec2 off=vec2(0.); vec3 vt=vec3(dot(V,T),dot(V,Bt),dot(V,N));
   #ifdef PARALLAX
   { float rel=uReliefs[int(l)]; float fade=1.-smoothstep(180.,420.,dist); if(rel>.55&&fade>0.){ int n=int(mix(16.,7.,vt.z)); vec2 st=-vt.xy/max(vt.z,.32)*(rel/tile)*1.3*fade/float(n); float z=1.,dz=1./float(n); vec2 q=uv; float h=textureGrad(uMatA,vec3(q,l),dx,dy).a,ph=h,pz=z; for(int i=0;i<16;i++){ if(i>=n||h>=z) break; ph=h; pz=z; z-=dz; q+=st; h=textureGrad(uMatA,vec3(q,l),dx,dy).a; } float a=h-z,b=pz-ph; q-=st*(a/max(a+b,1e-4)); off=(q-uv); uv=q; } }
   #endif
   vec2 world=vUv+off*tile; vec4 n1=texture(uNoise,world/410.), n2=texture(uNoise,world/97.+.37), n3=texture(uNoise,world/1370.+.11);
   Tex t=fetchTex(uv,l,dx,dy);
-  vec3 tint=vTint; vec3 nt=t.n; float relief=0.;
+  vec3 tint=vTint; vec3 nt=t.n;
   #ifdef SIDING_LAYER
   // where paint has come off the boards, the wood keeps its own colour
   if(l==float(SIDING_LAYER)) tint=mix(tint,vec3(1.),smoothstep(.055,.095,t.c.r-t.c.b));
@@ -113,6 +125,8 @@ void main(){
       float rim=cut*(1.-cut)*4.; nt=normalize(mix(t.n,b.n,hb)+vec3(gr*rim*9.,0.)); float under=smoothstep(1.,.35,cut)*hb; t.c=mix(t.c*tint*(1.+.22*smoothstep(.0,.4,k)*(1.-hb)),b.c*(1.-.42*under),hb); tint=vec3(1.); t.r=mix(t.r,b.r,hb); t.ao=mix(t.ao,b.ao*(1.-.45*under),hb); t.m=mix(t.m,b.m,step(.5,hb)); }
   }
   vec3 alb=t.c*tint;
+  // grain that the picture of the material is too coarse for, where one stands close to something rough
+  { float k=(1.-smoothstep(40.,300.,dist))*smoothstep(.3,.75,t.r)*(1.-t.m); if(k>0.){ vec4 g=textureGrad(uNoise,world/17.,dx*tile/17.,dy*tile/17.)-.5; alb*=1.+k*(g.r*.2+g.b*.34); nt=normalize(nt+vec3(g.gb*k*.42,0.)); } }
   // broad tone variation so large walls never look tiled
   alb*=.86+.28*n3.r+.14*(n1.g-.5); alb=mix(alb,alb*vec3(1.05,.98,.9),n3.g*.5);
   // rounded, rubbed edges
@@ -127,7 +141,7 @@ void main(){
   #endif
   if(uLmOn>.5){ vec3 E=texture(uLm0,vLm).rgb; vec4 d=texture(uLm1,vLm); vec2 g=(d.xy*255.-127.5)/127.5*1.6; float open=smoothstep(.15,.95,d.z); s.E=E*clamp(nt.z+dot(g,nt.xy),.12,3.); s.ao=t.ao; s.alb*=.72+.28*open; s.alb=mix(s.alb,s.alb*vec3(.82,.76,.68),(1.-open)*.6*n2.g*2.*(1.-dust)); }
   else { s.E=mix(uFogCol.rgb*.5,uFogCol.rgb*1.6,.5+.5*n.z); s.ao=t.ao; }
-  vec4 c=shade(s,vP,dit); c.rgb=applyFog(c.rgb,vP); o=c;
+  vec4 c=shade(s,vP); c.rgb=applyFog(c.rgb,vP); o=c;
 }`;
 
 /** Modelled geometry: trim, props, characters, weapons. */
@@ -189,11 +203,17 @@ uniform float uGlow; uniform vec4 uFlash;
 uniform float uSunVis;
 #endif
 layout(location=0) out vec4 o;
-#ifdef SKIN_PATTERN
-SKIN_PATTERN
+#ifdef FINISH
+uniform sampler2D uFinish; uniform vec2 uFinishK; uniform highp ivec2 uFinishM; // one through its size, roughness; which layers it covers
+// An ornament over paint, plastic and wood, laid on from the side to which a surface turns most. It is rubbed off at worn edges.
+void adorn(inout vec3 alb,inout float r,inout float m,float l,float w,vec4 nz){
+  if(uFinishK.x<=0.) return; vec3 p=vLp*uFinishK.x,px=dFdx(p),py=dFdy(p); int i=int(l); if(((i<32?uFinishM.x>>i:uFinishM.y>>(i-32))&1)==0) return;
+  vec3 a=abs(vLn); if(a.y<max(a.x,a.z)){ if(a.z>=a.x){ p.z=-p.y; px.z=-px.y; py.z=-py.y; } else { p.x=p.y; px.x=px.y; py.x=py.y; } } vec4 c=textureGrad(uFinish,vec2(p.x,-p.z),vec2(px.x,-px.z),vec2(py.x,-py.z));
+  float on=1.-smoothstep(.58,.88,w); vec3 k=c.rgb*c.rgb*mix(.7,1.,smoothstep(.04,.6,lum(vTint)))*(.94+.12*nz.g); alb=mix(alb,k,on); m=mix(m,c.a,on); r=mix(r,clamp(mix(r,uFinishK.y,.8)+(nz.r-.5)*.14,.05,1.),on);
+}
 #endif
 void main(){
-  vec3 Ng=normalize(vN); float l=vMat; vec3 alb; float r,m,ao; vec3 n; float dit=ign(gl_FragCoord.xy); Surf s; s.trans=0.; s.emit=vec3(0.); s.sun=1.; float alpha=1.;
+  vec3 Ng=normalize(vN); float l=vMat; vec3 alb; float r,m,ao; vec3 n; Surf s; s.trans=0.; s.emit=vec3(0.); s.sun=1.; float alpha=1.;
   #ifdef LEAF_LAYER
   bool leaf=l==float(LEAF_LAYER);
   #else
@@ -212,8 +232,8 @@ void main(){
     if(l==float(COAT_LAYER)){ float ch=smoothstep(.62,.9,w)*.75; alb=mix(alb,vec3(.40,.39,.375),ch); m=mix(m,1.,ch); r=mix(r,.34,ch); } else
     #endif
     { alb*=1.+w*.32*(1.-m); r=mix(r,r*.86,w*m); }
-    #ifdef SKIN_PATTERN
-    applySkin(alb,r,m,n,Ng,l,w,nz);
+    #ifdef FINISH
+    adorn(alb,r,m,l,w,nz);
     #endif
     #ifdef DUSTY
     float up=smoothstep(.35,.95,Ng.z); float du=uDustCol.a*(up*.5*smoothstep(.3,.7,nz.g)); alb=mix(alb,uDustCol.rgb*.9,du); r=mix(r,.95,du); m*=1.-du;
@@ -232,7 +252,7 @@ void main(){
   #ifdef VIEWMODEL
   s.sun=uSunVis;
   #endif
-  vec4 c=shade(s,vP,dit);
+  vec4 c=shade(s,vP);
   #ifndef NO_FOG
   c.rgb=applyFog(c.rgb,vP);
   #endif

@@ -20,9 +20,9 @@ import { Pilot } from './pilot.ts';
 const arms = (look: Look): ModelFile => unpackModel(gunzipSync(readFileSync(new URL(`../../public/models/arms-${look}.bin`, import.meta.url)))), ARMS = { att: arms('att'), def: arms('def') };
 /** The eyes and hands of the player in a round, in front of a renderer that only takes things. */
 class Eyes {
-  readonly p = new Pilot().go(); readonly first: FirstPerson; readonly mate: Fighter; readonly hands = new Handling();
+  readonly p = new Pilot().go(); readonly first: FirstPerson; readonly mate: Fighter; readonly hands = new Handling(); /** The weapon in the picture and its finish. */ worn: [string, string | null] = ['', null];
   constructor() {
-    const g = { mats: { objectMaterial: () => new THREE.RawShaderMaterial() }, viewScene: new THREE.Group(), lightObject: () => {} } as unknown as GameRenderer; this.first = new FirstPerson(g, () => 0, ARMS, { game: this.p.m }); this.mate = this.p.side(ATTACK).find((f) => f !== this.p.m.me)!;
+    const g = { mats: { objectMaterial: () => new THREE.RawShaderMaterial(), ornaments: { put: (_: unknown, gun: string, id: string | null) => { this.worn = [gun, id]; } } }, viewScene: new THREE.Group(), lightObject: () => {} } as unknown as GameRenderer; this.first = new FirstPerson(g, () => 0, ARMS, { game: this.p.m }); this.mate = this.p.side(ATTACK).find((f) => f !== this.p.m.me)!;
     this.p.put(this.p.m.me, v3(-350, -1300, 0)).put(this.mate, v3(-350, -1600, 0)); this.arm('qasqyr', 'tulki', 'qanjar'); this.see(0.1);
   }
   /** What the other one has, the first of it in the hands. */
@@ -40,6 +40,10 @@ describe('the eyes and hands in the picture', () => {
     const red = (g: THREE.BufferGeometry, look: Look): boolean => { const t = g.getAttribute('aTm').array, c = WEAR[look].sleeve.map((v) => Math.round(v * 102)); for (let i = 0; i < t.length; i += 4) if (c.every((v, k) => t[i + k] === v)) return true; return false; };
     const own = worn(); expect(own, 'two arms, not four').toHaveLength(2); expect(own.every((g) => red(g, 'att') && !red(g, 'def'))).toBe(true); me.look = 'def'; const other = worn(); expect(other).toHaveLength(2); expect(other.every((g) => red(g, 'def') && !red(g, 'att')), 'after the sides have changed').toBe(true);
     e.mate.look = 'att'; e.first.sit(e.mate, e.hands); expect(worn().every((g) => own.includes(g)), 'through the eyes of somebody else').toBe(true); e.first.sit(null); expect(worn().every((g) => other.includes(g))).toBe(true);
+  });
+  it('show the finish of the weapon that is in them, whoever holds it', () => {
+    const e = new Eyes(), { me } = e.p.m, seen = (): [string, string | null] => { e.see(DT); e.first.draw(); return e.worn; }, w = inHand(me.arms).w, { id } = w; e.first.onArms({ type: 'draw', w, dur: w.time.draw }); inHand(me.arms).skin = 'kumis'; expect(seen()).toEqual([id, 'kumis']); inHand(me.arms).skin = null; expect(seen()).toEqual([id, null]);
+    e.mate.arms.items[0]!.skin = 'altyn'; e.mate.arms.items[1]!.skin = 'dala'; e.first.sit(e.mate, e.hands); expect(seen()).toEqual(['qasqyr', 'altyn']); e.first.sit(null); expect(seen()).toEqual([id, null]);
   });
   it('go on with what the other hands were doing', () => {
     const e = new Eyes(), w = weapon('qasqyr'); e.hands.on({ type: 'reload', w, dur: 2, empty: true }, e.mate.arms); for (let t = 0; t < 0.8; t += DT) e.hands.vm.update({ yaw: 0, pitch: 0, vf: 0, vl: 0, vz: 0, phase: 0, stride: 0, grounded: true, crouch: 0, scope: 0, dt: DT }); const { vm } = e.first.hands, heard: string[] = []; e.first.sit(e.mate, e.hands); expect(vm.busy).toBe(true); expect(vm.clip.dur).toBeCloseTo(2, 6); expect(vm.time).toBeCloseTo(0.8, 1); vm.onEvent = (n) => heard.push(n); e.see(1.5); expect(vm.busy, 'and come to rest').toBe(false); expect(heard).toContain('magIn');

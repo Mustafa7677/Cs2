@@ -30,7 +30,7 @@ export class LootView {
   prepare(...ids: readonly string[]): void { for (const id of ids) this.shape(id); }
   private take(t: Thing): Lying {
     let l = this.idle.pop(); const { geo } = this.shape(t.w?.id ?? 'kit'); if (!l) { const mat = this.g.mats.objectMaterial(), mesh = rawMesh(geo, mat); mesh.frustumCulled = true; mesh.userData.depth = this.depth; this.g.dynamic.add(mesh); l = { mesh, mat, n: v3(0, 0, 1), still: false, k: 0 }; }
-    const r = this.stage.game.world.ray(v3(t.p.x, t.p.y, t.p.z + 10), v3(t.p.x, t.p.y, t.p.z - 12), MASK.SHOT); l.n = r.hit && r.normal.z > 0.6 ? { ...r.normal } : v3(0, 0, 1); l.mesh.geometry = geo; l.still = false; l.k = 0; this.shown.set(t, l); return l;
+    const r = this.stage.game.world.ray(v3(t.p.x, t.p.y, t.p.z + 10), v3(t.p.x, t.p.y, t.p.z - 12), MASK.SHOT); l.n = r.hit && r.normal.z > 0.6 ? { ...r.normal } : v3(0, 0, 1); l.mesh.geometry = geo; this.g.mats.ornaments.put(l.mat, t.w?.id ?? '', t.skin); l.still = false; l.k = 0; this.shown.set(t, l); return l;
   }
   /** Call for every picture; `alpha` is its place between the last two ticks. */
   update(cam: V3, alpha: number): void {

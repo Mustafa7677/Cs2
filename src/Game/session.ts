@@ -5,7 +5,7 @@ import type { CollisionWorld } from '../Physics/world.ts';
 import type { V3 } from '../Physics/vec.ts';
 import type { MoveState } from '../Player/moveState.ts';
 import type { MoveEvent } from '../Player/movement.ts';
-import type { ArmsEvent, ArmsState } from '../Weapons/arms.ts';
+import type { ArmsEvent, ArmsState, Wears } from '../Weapons/arms.ts';
 import type { Flight, HitGroup } from '../Weapons/ballistics.ts';
 import type { WeaponDef } from '../Weapons/defs.ts';
 import type { Launch } from '../Weapons/lob.ts';
@@ -42,7 +42,7 @@ export type GameEvent = MoveEvent | ArmsEvent | DummyEvent | CutEvent | AirEvent
   | { type: 'shot'; w: WeaponDef; flights: Flight[]; tracer: boolean }
   /** The player hit somebody or something. */ | { type: 'hit'; id: number; group: HitGroup; damage: number; killed: boolean; p: V3; /** It was somebody of their own side. */ mate?: boolean }
   | { type: 'glass'; pane: number; p: V3; dir: V3 }
-  /** `from`: where the one who did it stands. */ | { type: 'hurt'; amount: number; from?: V3 } | { type: 'died'; /** The grenade that did it; null for a fall from high up. */ w: WeaponDef | null } | { type: 'spawn' } /** All is as in the beginning. */ | { type: 'restart' }
+  /** `from`: where the one who did it stands. */ | { type: 'hurt'; amount: number; from?: V3 } | { type: 'died'; /** The grenade that did it; null for a fall from high up. */ w: WeaponDef | null } | { type: 'spawn' } /** All is as in the beginning. `anew`: a new match, not only the next round of this one. */ | { type: 'restart'; anew: boolean }
   /** Somebody else does something. */ | { type: 'person'; who: Fighter; e: GameEvent }
   /** Somebody falls; `dir` is where the last hit pushes. */ | { type: 'kill'; who: Fighter; by: Fighter | null; w: WeaponDef | null; head: boolean; dir: V3; /** Who else has helped. */ aid: Fighter | null; /** Bits of HOW. */ how: number }
   | { type: 'revive'; who: Fighter } | { type: 'round'; phase: 'play' | 'end' } /** One side of a round with the bomb has only one left. */ | { type: 'last'; who: Left }
@@ -59,10 +59,10 @@ export interface Mark { readonly id: number; readonly head: V3; readonly chest: 
 export interface Session {
   readonly map: MapData; readonly world: CollisionWorld; readonly player: MoveState; readonly arms: ArmsState; readonly dummies: readonly Dummy[]; /** Everybody except the player. */ readonly people: readonly Fighter[];
   /** Grenades on their way, and smoke. */ readonly air: Airborne; /** Seconds until the player sees again after a flash. */ readonly blind: number; /** Share of a flash that reaches the eyes of the player. */ shade: number;
-  /** The guns of those who fall lie on the ground for others. */ readonly drops?: boolean;
+  /** The guns of those who fall lie on the ground for others. */ readonly drops?: boolean; /** Which finish the player wants on each weapon; what is at hand changes at once. */ wears: Wears;
   /** Whose clothes the player wears. */ readonly look: Look; readonly hp: number; /** Seconds until the next life, 0 while alive. */ readonly dead: number; readonly spawnYaw: number; /** How far a shot fired now may stray, degrees. */ readonly cone: number;
   emit: (e: GameEvent) => void; /** Everybody who stands and can be hurt, but nobody of the own side. */ marks(): Mark[];
   tick(c: Command): void; /** Takes a weapon into the hands. */ give(id: string): void; /** Begins anew with the weapons at hand. */ restart(): void;
 }
 /** Something in the session that others look into; it can be exchanged while the town stays. */
-export interface Stage<S extends Session = Session> { readonly game: S }
+export interface Stage<S extends Session = Session> { readonly game: S; /** Time stands still. */ readonly paused?: boolean }

@@ -1,6 +1,7 @@
 /** Builds and owns the shader programs of the level and of modelled objects. */
 import * as THREE from 'three';
 import type { MaterialArrays } from '../Textures/synth.ts';
+import { Ornaments } from './ornaments.ts';
 import { COMMON_GLSL, DEPTH_FS, FACE_FS, FACE_VS, MATERIAL_GLSL, MESH_FS, MESH_VS } from './shaderLib.ts';
 
 export interface ShaderQuality { shadowTaps: number; parallax: boolean }
@@ -8,7 +9,7 @@ export type Uniforms = Record<string, THREE.IUniform>;
 export type Defines = Record<string, string | number>;
 
 export class MaterialSet {
-  readonly shared: Uniforms; readonly arrays: MaterialArrays;
+  readonly shared: Uniforms; readonly arrays: MaterialArrays; /** What weapons can wear. */ readonly ornaments: Ornaments;
   readonly face: THREE.RawShaderMaterial; readonly trim: THREE.RawShaderMaterial; readonly prop: THREE.RawShaderMaterial;
   readonly faceDepth: THREE.RawShaderMaterial; readonly trimDepth: THREE.RawShaderMaterial; readonly propDepth: THREE.RawShaderMaterial;
   private defs: Defines;
@@ -18,7 +19,7 @@ export class MaterialSet {
   private all = new Set<THREE.RawShaderMaterial>();
 
   constructor(shared: Uniforms, arrays: MaterialArrays, q: ShaderQuality) {
-    this.arrays = arrays; const tile = new Float32Array(64).fill(64), rel = new Float32Array(64).fill(1);
+    this.arrays = arrays; this.ornaments = new Ornaments(Math.min(512, Math.max(128, arrays.size)), (n) => arrays.layer(n)); const tile = new Float32Array(64).fill(64), rel = new Float32Array(64).fill(1);
     tile.set(arrays.tile); rel.set(arrays.relief);
     this.shared = Object.assign(shared, { uMatA: { value: arrays.a.texture }, uMatB: { value: arrays.b.texture }, uTile: { value: tile }, uReliefs: { value: rel } });
     const d: Defines = { SHADOW_TAPS: q.shadowTaps };
@@ -37,16 +38,16 @@ export class MaterialSet {
 
   /** Uniforms every modelled object needs. */
   object(): Uniforms {
-    return { uSway: { value: new THREE.Vector4() }, uShR: { value: new THREE.Vector4(1, 0, 0, 0) }, uShG: { value: new THREE.Vector4(1, 0, 0, 0) }, uShB: { value: new THREE.Vector4(1, 0, 0, 0) }, uProbe: { value: 0 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uGlow: { value: 6 }, uFlash: { value: new THREE.Vector4() } };
+    return { uSway: { value: new THREE.Vector4() }, uShR: { value: new THREE.Vector4(1, 0, 0, 0) }, uShG: { value: new THREE.Vector4(1, 0, 0, 0) }, uShB: { value: new THREE.Vector4(1, 0, 0, 0) }, uProbe: { value: 0 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uGlow: { value: 6 }, uFlash: { value: new THREE.Vector4() }, uFinish: { value: this.ornaments.blank }, uFinishK: { value: new THREE.Vector2() }, uFinishM: { value: new THREE.Vector2() } };
   }
   make(vs: string, fs: string, defines: Defines, uniforms: Uniforms): THREE.RawShaderMaterial {
     const m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: `precision highp float; precision highp int;\n${vs}`, fragmentShader: fs, defines: { ...this.defs, ...defines }, uniforms: { ...this.shared, ...uniforms } });
     this.all.add(m); m.addEventListener('dispose', () => this.all.delete(m));
     return m;
   }
-  /** Material for one animated or movable object (character, weapon, dropped item). */
+  /** Material for one animated or movable object (character, weapon, dropped item). What has no bones can wear an ornament. */
   objectMaterial(defines: Defines = {}, extra: Uniforms = {}, fragment: (s: string) => string = (s) => s): THREE.RawShaderMaterial {
-    return this.make(MESH_VS, COMMON_GLSL + MATERIAL_GLSL + fragment(MESH_FS), defines, { ...this.object(), ...extra });
+    return this.make(MESH_VS, COMMON_GLSL + MATERIAL_GLSL + fragment(MESH_FS), defines.SKINNED ? defines : { FINISH: 1, ...defines }, { ...this.object(), ...extra });
   }
   depth(defines: Defines, u: Uniforms): THREE.RawShaderMaterial {
     const m = this.make(MESH_VS, DEPTH_FS, defines, { ...this.object(), ...u }); m.side = THREE.DoubleSide; m.colorWrite = false; return m;
@@ -62,5 +63,5 @@ export class MaterialSet {
   }
   setLightmap(a: THREE.Texture | null, b: THREE.Texture | null): void { this.lm.uLm0!.value = a; this.lm.uLm1!.value = b; this.lm.uLmOn!.value = a && b ? 1 : 0; }
   setInstances(t: THREE.Texture, w: number): void { this.inst.uInst!.value = t; this.inst.uInstW!.value = w; }
-  dispose(): void { for (const m of [...this.all]) m.dispose(); }
+  dispose(): void { for (const m of [...this.all]) m.dispose(); this.ornaments.dispose(); }
 }

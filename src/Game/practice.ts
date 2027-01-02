@@ -10,7 +10,7 @@ import { len2D, norm, v3, type V3 } from '../Physics/vec.ts';
 import { eyePos, hullHeight, newMoveState, type MoveState } from '../Player/moveState.ts';
 import { stepPlayer } from '../Player/movement.ts';
 import { coneOf, type Stance } from '../Weapons/accuracy.ts';
-import { inHand, newArms, speedOf, stepArms, type ArmsEvent, type ArmsState } from '../Weapons/arms.ts';
+import { dress, inHand, newArms, speedOf, stepArms, type ArmsEvent, type ArmsState, type Wears } from '../Weapons/arms.ts';
 import type { Flight, HitGroup } from '../Weapons/ballistics.ts';
 import { weapon, type WeaponDef } from '../Weapons/defs.ts';
 import { launchOf, type Launch } from '../Weapons/lob.ts';
@@ -34,7 +34,7 @@ export class Practice implements Session {
   readonly map: MapData; readonly world: CollisionWorld; readonly arena: Arena; readonly people = []; player: MoveState; arms: ArmsState; readonly dummies: Dummy[]; readonly stats: Stats = { shots: 0, hits: 0, heads: 0, kills: 0 };
   readonly look = 'att'; hp = 100; time = 0; spawnYaw = 90; /** Seconds until the next life, 0 while alive. */ dead = 0; /** Seconds until the player sees again after a flash. */ blind = 0; shade = 1; emit: (e: GameEvent) => void = () => {};
   /** Rounds and grenades never run out. */ infinite = true;
-  private rng: Rng; private hurtAt = -99; private cmd: Command = { buttons: 0, pressed: 0, yaw: 0, pitch: 0, select: null };
+  private rng: Rng; private chosen: Wears = {}; private hurtAt = -99; private cmd: Command = { buttons: 0, pressed: 0, yaw: 0, pitch: 0, select: null };
 
   constructor(place: MapData | Arena, loadout: readonly string[], seed = 1) {
     this.arena = place instanceof Arena ? place : new Arena(place); this.map = this.arena.map; this.rng = new Rng(seed); this.world = this.arena.world; this.arena.onGlass = (pane, p, dir) => this.emit({ type: 'glass', pane, p, dir });
@@ -42,14 +42,16 @@ export class Practice implements Session {
   }
 
   get air(): Airborne { return this.arena.air; }
+  get wears(): Wears { return this.chosen; }
+  set wears(w: Wears) { dress(this.arms, w, this.chosen); this.chosen = w; }
   private spawn(): void { const all = this.map.spawns.filter((s) => s.team === TEAM.ATT), s = all[this.rng.int(0, all.length - 1)] ?? this.map.spawns[0]!; this.player = newMoveState(v3(s.pos.x, s.pos.y, s.pos.z + 0.05)); this.spawnYaw = s.yaw; this.hp = 100; this.dead = this.blind = 0; this.emit({ type: 'spawn' }); }
   /** Begins anew with the weapons at hand. */
-  restart(): void { Object.assign(this.stats, { shots: 0, hits: 0, heads: 0, kills: 0 }); this.dummies.forEach(resetDummy); this.arena.mend(); this.arms = newArms(this.arms.items.map((i) => i.w)); this.emit({ type: 'restart' }); this.spawn(); }
+  restart(): void { Object.assign(this.stats, { shots: 0, hits: 0, heads: 0, kills: 0 }); this.dummies.forEach(resetDummy); this.arena.mend(); this.arms = newArms(this.arms.items.map((i) => i.w)); this.emit({ type: 'restart', anew: true }); this.spawn(); }
   give(id: string): void { equip(this.arms, id); }
   marks(): Mark[] { return this.dummies.filter((d) => d.state === 'up').map(({ id, pos: p, yaw }) => ({ id, head: v3(p.x, p.y, p.z + 64.7), chest: v3(p.x, p.y, p.z + 49.5), feet: { ...p }, yaw })); }
 
   tick(c: Command): void {
-    this.time += DT; this.cmd = c; this.air.tick(this.onAir); this.scorch(); this.blind = Math.max(0, this.blind - DT); for (const d of this.dummies) stepDummy(d, this.world, this.player.pos, this.emit);
+    this.time += DT; this.cmd = c; dress(this.arms, this.chosen); this.air.tick(this.onAir); this.scorch(); this.blind = Math.max(0, this.blind - DT); for (const d of this.dummies) stepDummy(d, this.world, this.player.pos, this.emit);
     if (this.dead > 0) { this.dead -= DT; if (this.dead <= 0) this.spawn(); return; }
     const s = this.player, near: HullBody[] = []; for (const d of this.dummies) if (Math.abs(d.pos.x - s.pos.x) < 160 && Math.abs(d.pos.y - s.pos.y) < 160) { const b = bodyOf(d); if (b) near.push(b); }
     stepPlayer(s, { world: this.world, bodies: near, maxSpeed: speedOf(this.arms), buttons: c.buttons, pressed: c.pressed, yaw: c.yaw, pitch: c.pitch, autoBhop: false, noclip: false, frozen: false, emit: (e) => { this.emit(e); if (e.type === 'falldamage') this.hurt(e.amount); } });

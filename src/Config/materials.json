@@ -52,7 +52,10 @@
     "gunwood":    { "surface": "wood",     "tile": 22,  "albedo": [0.24, 0.11, 0.05], "pen": 0.9,  "relief": 0.03 },
     "leather":    { "surface": "fabric",   "tile": 9,   "albedo": [0.30, 0.20, 0.12], "pen": 1.0,  "relief": 0.05 },
     "nylon":      { "surface": "fabric",   "tile": 5,   "albedo": [0.35, 0.35, 0.35], "pen": 1.0,  "relief": 0.04 },
-    "camo":       { "surface": "fabric",   "tile": 34,  "albedo": [0.40, 0.40, 0.40], "pen": 1.0,  "relief": 0.06 },
+    "camo":       { "surface": "fabric",   "tile": 24,  "albedo": [0.40, 0.39, 0.36], "pen": 1.0,  "relief": 0.30 },
+    "cloth":      { "surface": "fabric",   "tile": 12,  "albedo": [0.42, 0.41, 0.40], "pen": 1.0,  "relief": 0.20 },
+    "molle":      { "surface": "fabric",   "tile": 6,   "albedo": [0.32, 0.32, 0.32], "pen": 1.0,  "relief": 0.12 },
+    "fur":        { "surface": "fabric",   "tile": 5,   "albedo": [0.40, 0.36, 0.31], "pen": 1.0,  "relief": 0.30 },
     "knit":       { "surface": "fabric",   "tile": 6,   "albedo": [0.40, 0.40, 0.40], "pen": 1.0,  "relief": 0.08 },
     "skin":       { "surface": "flesh",    "tile": 8,   "albedo": [0.45, 0.28, 0.19], "pen": 1.0,  "relief": 0.03 }
   }

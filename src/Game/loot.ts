@@ -10,7 +10,7 @@ import type { WeaponDef } from '../Weapons/defs.ts';
 import type { Fighter } from './fighter.ts';
 import { pocketsOf } from './shop.ts';
 
-export interface Thing { readonly id: number; /** Null: tools for the bomb. */ readonly w: WeaponDef | null; readonly mag: number; readonly reserve: number; readonly p: V3; readonly yaw: number; /** Where it was let go. */ readonly from: V3; /** Number of who has let it go. */ readonly by: number; /** Seconds for which it has been lying there. */ age: number }
+export interface Thing { readonly id: number; /** Null: tools for the bomb. */ readonly w: WeaponDef | null; readonly mag: number; readonly reserve: number; /** The finish on it. */ readonly skin?: string | null; readonly p: V3; readonly yaw: number; /** Where it was let go. */ readonly from: V3; /** Number of who has let it go. */ readonly by: number; /** Seconds for which it has been lying there. */ age: number }
 export type LootEvent = { type: 'loot'; what: 'laid' | 'taken'; thing: Thing; who: Fighter | null };
 
 /** Whoever comes so near takes what they have no other of, HU; how far the key reaches, and how far beside the view. */

@@ -10,8 +10,9 @@ import { strideLength } from '../Player/movement.ts';
 import type { HitGroup } from '../Weapons/ballistics.ts';
 import { ArmRig, UPPER_ARM } from './arms.ts';
 import type { Way } from './carry.ts';
+import type { Jolt } from './flinch.ts';
 import type { ViewModel } from './viewmodel.ts';
-import { basis, euler, twoBone, Xf, type N3, type N4 } from './xf.ts';
+import { basis, euler, qmul, twoBone, Xf, type N3, type N4 } from './xf.ts';
 
 export const BONE = { pelvis: 0, spine: 1, chest: 2, neck: 3, head: 4, thighR: 5, shinR: 6, footR: 7, thighL: 8, shinL: 9, footL: 10, upperR: 11, upperL: 12 } as const;
 export const ARM_R = 13, ARM_L = ARM_R + ARM_BONES, FIGURE_BONES = ARM_L + ARM_BONES;
@@ -30,7 +31,7 @@ export const REST_BONES: readonly Xf[] = (() => {
 
 export interface Posture {
   /** Aim, degrees down. */ pitch: number; /** Height of the eyes over the ground, HU. */ eye: number; /** 0 standing .. 1 crouched. */ duck: number;
-  /** Speed ahead and to the left, HU/s. */ vf: number; vl: number; /** Steps so far, in pairs. */ gait: number; ground: boolean; way?: Way;
+  /** Speed ahead and to the left, HU/s. */ vf: number; vl: number; /** Steps so far, in pairs. */ gait: number; ground: boolean; way?: Way; /** A blow goes through it. */ jolt?: Jolt | null;
 }
 /** How far a foot can stay behind and ahead while the body passes over it, HU, and the share of a pair of steps for which it is on the ground. */
 const REACH = 40, duty = (speed: number): number => Math.min(0.6, REACH / strideLength(speed));
@@ -79,13 +80,18 @@ export class Figure {
       const f = FEET[s], out = clamp(f.yaw, -40, 40) * 0.6 + (s ? 6 : -6) * (1 + d), shin = b[s ? BONE.shinL : BONE.shinR]!; f.hip[2] -= drop; twoBone(f.hip, f.ankle, [Math.cos(out * DEG), Math.sin(out * DEG), 0.12], LEG.thigh, LEG.shin, b[s ? BONE.thighL : BONE.thighR]!, shin); const a = shin.point(LEG.shin, 0, 0, T); b[s ? BONE.footL : BONE.footR]!.pos(a[0]!, a[1]!, a[2]!).rot(euler(0, f.tip, f.yaw));
     }
     // ---- the weapon hangs on the eyes, the hands on the weapon, the arms between shoulders and hands
-    EYE.pos(0, 0, p.eye + bob * 0.7 - drop).rot(euler(0, p.pitch, 0)); this.gun.mul(EYE, held.gun);
+    EYE.pos(0, 0, p.eye + bob * 0.7 - drop).rot(euler(0, p.pitch, 0)); if (p.jolt) this.give(p.jolt); this.gun.mul(EYE, held.gun);
     for (const s of ['r', 'l'] as const) {
       const r = this.arm[s], left = s === 'l', o = b[2]!.point(REST.shoulder[0] - REST.chest[0], left ? -REST.shoulder[1] : REST.shoulder[1], REST.shoulder[2] - REST.chest[2], T), hand = this.hold[s].mul(EYE, held.hands[s].xf); let sh: N3 = [o[0]!, o[1]!, o[2]!];
       // a hand far away takes the shoulder with it
       const dist = Math.hypot(hand.x - sh[0], hand.y - sh[1], hand.z - sh[2]), miss = dist - 21.7; if (miss > 0) { const m = Math.min(miss, 3.4) / dist; sh = [sh[0] + (hand.x - sh[0]) * m, sh[1] + (hand.y - sh[1]) * m, sh[2] + (hand.z - sh[2]) * m]; const rest = miss - 3.4; if (rest > 0) { const m2 = rest / dist; hand.x -= (hand.x - sh[0]) * m2; hand.y -= (hand.y - sh[1]) * m2; hand.z -= (hand.z - sh[2]) * m2; } }
       const pole = EYE.dir(-0.35, left ? 0.5 : -0.8, -0.95, T2); r.solve(sh, hand, held.hands[s].pose, [pole[0]!, pole[1]!, pole[2]!]); b[left ? BONE.upperL : BONE.upperR]!.copy(r.upper);
     }
+  }
+  /** All above the hips gives way to a blow, and the head once more about the neck. */
+  private give(j: Jolt): void {
+    const b = this.bones, o = b[BONE.spine]!, SWING = TMP.pos(0, 0, 0).rot(j.chest); for (const x of [b[BONE.chest]!, b[BONE.neck]!, b[BONE.head]!, EYE]) { const q = SWING.dir(x.x - o.x, x.y - o.y, x.z - o.z, T); x.pos(o.x + q[0]!, o.y + q[1]!, o.z + q[2]!).rot(qmul(j.chest, [x.qx, x.qy, x.qz, x.qw])); }
+    for (const [x, k] of [[b[BONE.neck]!, 0.5], [b[BONE.head]!, 1]] as const) x.rot(qmul(part(j.head, k), [x.qx, x.qy, x.qz, x.qw])); o.rot(qmul(part(j.chest, 0.5), [o.qx, o.qy, o.qz, o.qw]));
   }
   /** Between the eyes. */
   eye(): V3 { const e = this.bones[BONE.head]!.point(REST.eye[0] - REST.head[0], 0, REST.eye[2] - REST.head[2], T); return v3(e[0], e[1], e[2]); }
@@ -101,4 +107,6 @@ export class Figure {
 const BALL = 4.6, LONG = LEG.thigh + LEG.shin - 0.25;
 interface Foot { hip: [number, number, number]; ankle: [number, number, number]; tip: number; yaw: number }
 const FEET: readonly [Foot, Foot] = [{ hip: [0, 0, 0], ankle: [0, 0, 0], tip: 0, yaw: 0 }, { hip: [0, 0, 0], ankle: [0, 0, 0], tip: 0, yaw: 0 }];
-const T = [0, 0, 0], T2 = [0, 0, 0], EYE = new Xf(), LOW = v3(0, 0, 10), HIGH = v3(0, 0, 50);
+/** A share of a small turn. */
+const part = (q: N4, k: number): N4 => { const [x, y, z, w] = [q[0] * k, q[1] * k, q[2] * k, 1 + (q[3] - 1) * k], l = Math.hypot(x, y, z, w); return [x / l, y / l, z / l, w / l]; };
+const T = [0, 0, 0], T2 = [0, 0, 0], EYE = new Xf(), TMP = new Xf(), LOW = v3(0, 0, 10), HIGH = v3(0, 0, 50);

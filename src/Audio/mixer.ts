@@ -1,31 +1,32 @@
 /** The way of a sound to the ears: its place in space, walls in between, the answer of the room, loudness by kind. */
 import type { V3 } from '../Physics/vec.ts';
 import type { Cue } from './cues.ts';
+import type { Beat } from './score.ts';
 import type { Shelf } from './shelf.ts';
 import { RATE, type AmbienceKind, type RoomKind } from './synth.ts';
 import type { Note } from './tune.ts';
 import type { Saying } from './voice.ts';
 
-export interface Levels { master: number; effects: number; ambience: number; music: number; voice: number }
+export interface Levels { master: number; effects: number; ambience: number; /** The tune of the menu. */ music: number; /** The pieces that are played during a match. */ band: number; voice: number }
 export interface Ear { x: number; y: number; z: number; fx: number; fy: number; fz: number; ux: number; uy: number; uz: number }
 export interface Loop { gain: AudioParam; dull: AudioParam; stop(): void }
 interface Voice { src: AudioBufferSourceNode; loud: number; end: number }
 /** Sounds at the same time; more only cost time and blur each other. */
 const VOICES = 36, OPEN = 20000, WALL = 850, DEAF = 420;
-/** What is told has to be understood through shots. */
-const CLEAR = 1.15;
+/** What is told has to be understood through shots, and the music gives way to it. */
+const CLEAR = 1.15, LOW = 0.4;
 /** Seconds after its time for which a sound that is still being made is worth playing. */
 const LATE = 0.25;
 
 export class Mixer {
-  readonly ctx: AudioContext; readonly meter: AnalyserNode; private master: GainNode; private world: GainNode; private signals: GainNode; private air: GainNode; private songs: GainNode; private voice: GainNode; /** The tune is wanted, and how loud the player likes it. */ private sings = false; private song = 0; /** All that comes from the world passes here. */ private ears: BiquadFilterNode; private dull = 0; private send: GainNode; /** The way into the answer of each room that was entered so far. */ private halls = new Map<RoomKind, GainNode>(); /** The room that answers, and the one the listener is in: its answer may still be in the making. */ private room: RoomKind | null = null; private wish: RoomKind | null = null; private voices: Voice[] = []; private shelf: Shelf; private hrtf: boolean;
+  readonly ctx: AudioContext; readonly meter: AnalyserNode; private master: GainNode; private world: GainNode; private signals: GainNode; private air: GainNode; private songs: GainNode; private voice: GainNode; /** The music of a match, and how loud the player likes it. */ private pit: GainNode; private band = 0; /** The tune is wanted, and how loud the player likes it. */ private sings = false; private song = 0; /** All that comes from the world passes here. */ private ears: BiquadFilterNode; private dull = 0; private send: GainNode; /** The way into the answer of each room that was entered so far. */ private halls = new Map<RoomKind, GainNode>(); /** The room that answers, and the one the listener is in: its answer may still be in the making. */ private room: RoomKind | null = null; private wish: RoomKind | null = null; private voices: Voice[] = []; private shelf: Shelf; private hrtf: boolean;
   constructor(shelf: Shelf, hrtf: boolean) {
     this.shelf = shelf;
     const c = (this.ctx = new AudioContext({ latencyHint: 'interactive', /* the answer of a room is refused at any other rate, and phones like 48000 */ sampleRate: RATE })), gain = (to: AudioNode, v = 1): GainNode => { const g = c.createGain(); g.gain.value = v; g.connect(to); return g; }; this.hrtf = hrtf;
     const limit = c.createDynamicsCompressor(); limit.threshold.value = -9; limit.knee.value = 7; limit.ratio.value = 9; limit.attack.value = 0.002; limit.release.value = 0.16; limit.connect(c.destination);
-    this.meter = c.createAnalyser(); this.meter.fftSize = 2048; this.master = gain(limit, 0.8); this.master.connect(this.meter); this.ears = c.createBiquadFilter(); this.ears.type = 'lowpass'; this.ears.Q.value = 0.3; this.ears.frequency.value = OPEN; this.ears.connect(this.master); this.world = gain(this.ears); this.signals = gain(this.master); this.air = gain(this.ears); this.songs = gain(this.master, 0); this.voice = gain(this.master); this.send = c.createGain();
+    this.meter = c.createAnalyser(); this.meter.fftSize = 2048; this.master = gain(limit, 0.8); this.master.connect(this.meter); this.ears = c.createBiquadFilter(); this.ears.type = 'lowpass'; this.ears.Q.value = 0.3; this.ears.frequency.value = OPEN; this.ears.connect(this.master); this.world = gain(this.ears); this.signals = gain(this.master); this.air = gain(this.ears); this.songs = gain(this.master, 0); this.voice = gain(this.master); this.pit = gain(this.master, 0); this.send = c.createGain();
   }
-  levels(l: Levels): void { const t = this.ctx.currentTime, set = (g: GainNode, v: number): void => { g.gain.setTargetAtTime(v * v, t, 0.03); }; set(this.master, l.master); set(this.world, l.effects); set(this.signals, l.effects); set(this.air, l.ambience); set(this.voice, l.voice * CLEAR); this.song = l.music ** 2; if (this.sings) this.songs.gain.setTargetAtTime(this.song, t, 0.03); }
+  levels(l: Levels): void { const t = this.ctx.currentTime, set = (g: GainNode, v: number): void => { g.gain.setTargetAtTime(v * v, t, 0.03); }; set(this.master, l.master); set(this.world, l.effects); set(this.signals, l.effects); set(this.air, l.ambience); set(this.voice, l.voice * CLEAR); set(this.pit, l.band); this.band = l.band ** 2; this.song = l.music ** 2; if (this.sings) this.songs.gain.setTargetAtTime(this.song, t, 0.03); }
 
   // ---------------------------------------------------------------- playing
   play(q: Cue, behindWall = false): void {
@@ -44,9 +45,13 @@ export class Mixer {
   /** One note of it, at a time of the device's clock. */
   note(n: Note, when: number): void { this.shelf.when(`string:${n.string}`, (b) => { if (when >= this.ctx.currentTime) this.pluck(n, when, b); }); }
   private pluck(n: Note, when: number, b: AudioBuffer): void { const c = this.ctx, src = c.createBufferSource(), g = c.createGain(); src.buffer = b; src.playbackRate.value = n.rate; g.gain.value = n.gain; src.connect(g).connect(this.songs); src.onended = () => { src.disconnect(); g.disconnect(); }; src.start(when); }
+  /** A place for one piece of music: it can fade away while the next one begins. */
+  stage(): GainNode { const g = this.ctx.createGain(); g.connect(this.pit); return g; }
+  hush(stage: GainNode): void { stage.gain.setTargetAtTime(0, this.ctx.currentTime, 0.12); }
+  beat(b: Beat, when: number, stage: GainNode): void { this.shelf.when(b.key, (sound) => { if (when < this.ctx.currentTime - LATE / 2) return; const src = this.ctx.createBufferSource(), g = this.ctx.createGain(); src.buffer = sound; src.playbackRate.value = b.rate; g.gain.value = b.gain; src.connect(g).connect(stage); src.onended = () => { src.disconnect(); g.disconnect(); }; src.start(when); }); }
   decode(file: ArrayBuffer): Promise<AudioBuffer> { return this.ctx.decodeAudioData(file); }
   /** One saying, cut out of the recording of the voice. */
-  speak(words: AudioBuffer, s: Saying): void { const c = this.ctx; if (c.state !== 'running') return; const src = c.createBufferSource(); src.buffer = words; src.connect(this.voice); src.onended = () => src.disconnect(); src.start(s.at, s.from, s.sec); }
+  speak(words: AudioBuffer, s: Saying): void { const c = this.ctx; if (c.state !== 'running') return; const src = c.createBufferSource(); src.buffer = words; src.connect(this.voice); src.onended = () => src.disconnect(); src.start(s.at, s.from, s.sec); this.pit.gain.setTargetAtTime(this.band * LOW, s.at, 0.07); this.pit.gain.setTargetAtTime(this.band, s.at + s.sec, 0.3); }
   private panner(p: V3, distanceModel: DistanceModelType, refDistance: number, maxDistance: number): PannerNode { return new PannerNode(this.ctx, { panningModel: this.hrtf ? 'HRTF' : 'equalpower', distanceModel, refDistance, maxDistance, rolloffFactor: 1, positionX: p.x, positionY: p.y, positionZ: p.z }); }
   /** An endless sound: at a place, or everywhere when `at` is null. `deed`: it belongs to what happens in the game, not to the town. */
   loop(kind: AmbienceKind, seed: number, at: V3 | null, radius: number, level: number, deed = false): Loop {

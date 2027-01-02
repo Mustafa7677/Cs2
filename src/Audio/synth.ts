@@ -169,6 +169,28 @@ export function pluck(freq: number, dur: number, brightness: number, r: Rng): Wa
   return finish(o, 0.6, 0.06);
 }
 
+/** The drums of a match: a kettle on the saddle, a hand drum, its edge, and the bells of a shaman's staff. */
+export function drum(kind: 'deep' | 'skin' | 'rim' | 'bells', r: Rng): Wave {
+  switch (kind) {
+    case 'deep': { const o = blank(1.1); thump(o, 0, 1, 98, 57, 0.045, (t) => 1.2 * Math.exp(-t / 0.24)); ring(o, 0, [[89, 0.12, 0.5], [133, 0.08, 0.3], [178, 0.05, 0.18]], 0.8, r); hiss(o, 0, 0.09, r, 'low', 720, 0.8, (t) => 1.3 * Math.exp(-t / 0.018)); return finish(o, 0.85, 0.05); }
+    case 'skin': { const o = blank(0.5); thump(o, 0, 0.3, 262, 190, 0.02, fade(0.07)); ring(o, 0, [[305, 0.05, 0.4], [472, 0.035, 0.25], [655, 0.025, 0.14]], 0.8, r); hiss(o, 0, 0.08, r, 'band', 1900, 0.8, (t) => 1.5 * Math.exp(-t / 0.013)); return finish(o, 0.75, 0.03); }
+    case 'rim': { const o = blank(0.16); ring(o, 0, [[910, 0.014, 0.7], [1730, 0.01, 0.5], [3150, 0.006, 0.3]], 1, r); tap(o, 0, 0.4, r); return finish(o, 0.6, 0.02); }
+    case 'bells': { const o = blank(1.1); for (let i = 0; i < 22; i++) { const t = 0.09 * r.next() ** 1.6 + (i % 3) * 0.045; ring(o, t, [[r.range(4300, 9800), r.range(0.04, 0.15), 1]], r.range(0.12, 0.4), r); } hiss(o, 0, 0.16, r, 'high', 6200, 0.7, (t) => 0.5 * Math.exp(-t / 0.04)); return finish(o, 0.55, 0.05); }
+  }
+}
+/** A bow on two strands of horsehair over a body of wood and skin: the voice of the qyl-qobyz. It swells, sings and dies away. */
+export function bow(freq: number, r: Rng): Wave {
+  const o = blank(2.7), body = ([[freq * 1.9 < 420 ? 330 : 430, 3, 1], [890, 4, 0.75], [1560, 5, 0.45], [2750, 5, 0.22]] as const).map(([f, q, a]) => ({ F: new Filter(), f, q, a })), hair = new Filter(); let p = r.next(), p2 = r.next(), sway = 0;
+  /** A saw without its sharp edge, which would ring at wrong pitches. */
+  const saw = (x: number, d: number): number => { const y = 1 - 2 * x; if (x < d) { const k = x / d; return y + k + k - k * k - 1; } if (x > 1 - d) { const k = (x - 1) / d; return y + k * k + k + k + 1; } return y; };
+  for (let i = 0; i < o.length; i++) {
+    const t = i / RATE; sway += (r.next() * 2 - 1 - sway) * 0.0009; const f = freq * (1 + 0.0055 * Math.sin(TAU * 5.1 * t + 0.6) * Math.min(1, t * 1.6) - 0.028 * Math.exp(-t / 0.05) + sway * 0.05), d = f / RATE; p += d; p -= Math.floor(p); p2 += d * 1.0031; p2 -= Math.floor(p2);
+    const x = saw(p, d) + 0.6 * saw(p2, d); hair.run(r.next() * 2 - 1, 2400, 0.8); let y = x * 0.16 + hair.band * (0.05 + 0.12 * (1 - p)); for (const b of body) { b.F.run(x, b.f, b.q); y += b.F.band * b.a; }
+    o[i] = y * (1 - Math.exp(-t / 0.1)) * (t > 1.8 ? Math.exp(-(t - 1.8) / 0.22) : 1) * (1 + 0.09 * Math.sin(TAU * 4.6 * t) * Math.min(1, t));
+  }
+  return finish(o, 0.6, 0.1);
+}
+
 export const AMBIENCE = ['wind', 'fire', 'water', 'birds', 'flies', 'drip'] as const;
 export type AmbienceKind = (typeof AMBIENCE)[number];
 /** Endless sounds of a place. What runs over the end is laid over the beginning, so the loop has no seam. */

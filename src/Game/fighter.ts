@@ -11,7 +11,7 @@ import type { CollisionWorld, HullBody } from '../Physics/world.ts';
 import { eyeHeight, hullHeight, newMoveState, type MoveState } from '../Player/moveState.ts';
 import { stepPlayer, type MoveEvent } from '../Player/movement.ts';
 import { coneOf, type Stance } from '../Weapons/accuracy.ts';
-import { inHand, newArms, speedOf, stepArms, type ArmsEvent, type ArmsState } from '../Weapons/arms.ts';
+import { inHand, newArms, speedOf, stepArms, type ArmsEvent, type ArmsState, type Wears } from '../Weapons/arms.ts';
 import type { Shootable } from '../Weapons/ballistics.ts';
 import { weapon, type WeaponDef } from '../Weapons/defs.ts';
 import type { Command } from './session.ts';
@@ -29,11 +29,11 @@ export interface Fighter extends Shootable {
   // ---- what counts in the mode with the bomb only
   money: number; /** 0..100, what is left of the vest. */ armor: number; helmet: boolean; /** Defuses in half the time. */ tools: boolean; /** What has been bought in this round and may be given back. */ bought: Receipt[]; /** What they have bought in the last round in which they have bought something. */ before: string[]; /** Has bought everything and wants the round to begin. */ ready: boolean; /** Wants a timeout for the own side. */ asks: boolean;
   /** Falls to which they have helped, rounds in which they were the best, health taken from enemies in this match. */ assists: number; stars: number; dealt: number; /** What others have taken from them in this life, by the number of the other. */ harmed: Map<number, Blows>; /** Number of the one whose flash has blinded them last. */ dazed: number;
-  /** Rounds in the weapon in hand and beside it, as the page says that plays them; null for whoever is played here. */ rounds: [number, number] | null;
+  /** Rounds in the weapon in hand and beside it, as the page says that plays them; null for whoever is played here. */ rounds: [number, number] | null; /** Which finish they want on each of their weapons. */ wears: Wears;
 }
 
 export function newFighter(o: Pick<Fighter, 'id' | 'name' | 'team' | 'look' | 'kind'>, loadout: readonly string[]): Fighter {
-  const figure = new Figure(), body = { ...o, surface: surfaceId('flesh'), player: newMoveState(), arms: newArms(loadout.map(weapon)), yaw: 90, pitch: 0, hp: 100, dead: 0, safe: 0, blind: 0, hurtAt: -99, slow: 1, kills: 0, heads: 0, deaths: 0, life: 0, works: false, sheds: 0, wish: 0, money: 0, armor: 0, helmet: false, tools: false, bought: [], before: [], ready: false, asks: false, assists: 0, stars: 0, dealt: 0, harmed: new Map<number, Blows>(), dazed: 0, rounds: null as [number, number] | null };
+  const figure = new Figure(), body = { ...o, surface: surfaceId('flesh'), player: newMoveState(), arms: newArms(loadout.map(weapon)), yaw: 90, pitch: 0, hp: 100, dead: 0, safe: 0, blind: 0, hurtAt: -99, slow: 1, kills: 0, heads: 0, deaths: 0, life: 0, works: false, sheds: 0, wish: 0, money: 0, armor: 0, helmet: false, tools: false, bought: [], before: [], ready: false, asks: false, assists: 0, stars: 0, dealt: 0, harmed: new Map<number, Blows>(), dazed: 0, rounds: null as [number, number] | null, wears: {} as Wears };
   let posed = ''; const pose = (): void => { const p = f.player.pos, key = `${p.x},${p.y},${p.z},${f.yaw},${f.pitch},${f.player.duck},${f.player.gait},${inHand(f.arms).w.id}`; if (key !== posed) { posed = key; figure.solve(postureOf(f), carry(inHand(f.arms).w.id)); } };
   const f: Fighter = Object.assign(body, {
     head: (): V3 => { pose(); const p = f.player.pos, s = Math.sin(f.yaw * DEG), c = Math.cos(f.yaw * DEG), h = figure.bones[BONE.head]!.point(0.6, 0, 3.6); return v3(p.x + h[0]! * c - h[1]! * s, p.y + h[0]! * s + h[1]! * c, p.z + h[2]!); },

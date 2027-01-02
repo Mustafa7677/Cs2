@@ -25,7 +25,7 @@ vec2 wave(vec2 p){ vec2 t=uTime*uFlow*.05; vec4 a=texture(uNoise,p/118.+t),b=tex
 vec2 rings(vec2 p){ vec2 s=vec2(0.); for(int i=0;i<${RINGS};i++){ vec4 r=uRings[i]; if(r.w<=0.) continue; vec2 d=p-r.xy; float l=length(d)+.01,f=4.+r.z*42.,w=l-f; s+=d/l*sin(w*.7)*r.w*exp(-r.z*1.5)*smoothstep(${Ripples.LIFE.toFixed(2)},1.4,r.z)*exp(-w*w/(16.+r.z*80.))/(1.+f*.02); } return s; }
 void main(){
   float s=sceneDist(); if(gun||s<vD-.2) discard; vec3 D=vP-uCam; float L=length(D); vec3 V=-D/L; float thick=(s-vD)*L/max(vD,1.); vec2 w=wave(vP.xy)*mix(.34,.1,smoothstep(100.,900.,L))+rings(vP.xy)*.55; vec3 N=normalize(vec3(-w,1.));
-  float nv=sat(dot(N,V)),f=.02+.98*pow(1.-nv,5.); vec3 R=reflect(-V,N); R.z=abs(R.z); float sh=shadowAt(vP,vec3(0.,0.,1.),ign(gl_FragCoord.xy)); vec3 spec=envAt(R,.03,uProbe)*f; vec3 H=normalize(V+uSunDir); spec+=uSunCol*sh*pow(sat(dot(N,H)),700.)*18.*(.2+f);
+  float nv=sat(dot(N,V)),f=.02+.98*pow(1.-nv,5.); vec3 R=reflect(-V,N); R.z=abs(R.z); float sh=shadowAt(vP,vec3(0.,0.,1.)); vec3 spec=envAt(R,.03,uProbe)*f; vec3 H=normalize(V+uSunDir); spec+=uSunCol*sh*pow(sat(dot(N,H)),700.)*18.*(.2+f);
   float k=1.-exp(-thick*.034); vec3 body=uTint*(uE/PI*1.5+uSunCol*sh*.13)*(1.+.5*(w.x+w.y)); float edge=smoothstep(3.4,.4,thick+(texture(uNoise,vP.xy/23.+uTime*.01).r-.5)*3.); vec3 foam=vec3(.8)*(uE/PI+uSunCol*sh*.2)*edge*.3; float a=clamp(k*.88+edge*.12,0.,.94);
   o=vec4(applyFog(body*a*(1.-f)+foam+spec,vP),max(a,f));
 }`;

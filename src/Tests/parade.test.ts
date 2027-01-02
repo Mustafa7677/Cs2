@@ -5,7 +5,7 @@ import { midFor, Parade, shotOf, standsOf, type Shot } from '../Client/parade.ts
 import type { Dolls } from '../Client/crowd.ts';
 import { Arena } from '../Game/arena.ts';
 import { loadMap, MAP_IDS } from '../Maps/registry.ts';
-import type { Look } from '../Models/person.ts';
+import type { Look } from '../Models/wear.ts';
 import { MASK } from '../Physics/surfaces.ts';
 import { DEG, forwardVec, v3, type V3 } from '../Physics/vec.ts';
 import type { Doll } from '../Rendering/peopleView.ts';
@@ -18,10 +18,11 @@ function seenAt(c: Shot, aspect: number, p: V3): [number, number] {
   const f = forwardVec(c.pitch, c.yaw), u = forwardVec(c.pitch - 90, c.yaw), r = v3(Math.sin(c.yaw * DEG), -Math.cos(c.yaw * DEG), 0), d = v3(p.x - c.x, p.y - c.y, p.z - c.z), dot = (a: V3): number => a.x * d.x + a.y * d.y + a.z * d.z, t = Math.tan((c.fov / 2) * DEG); return [dot(r) / dot(f) / t / aspect + c.mid, dot(u) / dot(f) / t];
 }
 class Paper implements Dolls {
-  all = new Set<Doll>(); drawn = new Map<Doll, { id: string; at: V3; yaw: number; gun: V3 }>(); shades: readonly { x: number }[] = [];
-  add(look: Look): Doll { const d = { figure: new Figure(), root: new Xf(), shown: false, look } as unknown as Doll; this.all.add(d); return d; }
+  all = new Set<Doll>(); drawn = new Map<Doll, { id: string; at: V3; yaw: number; gun: V3; finish: string | null }>(); shades: readonly { x: number }[] = [];
+  heads: number[] = [];
+  add(look: Look, head: number): Doll { this.heads.push(head); const d = { figure: new Figure(), root: new Xf(), shown: false, look } as unknown as Doll; this.all.add(d); return d; }
   remove(d: Doll): void { this.all.delete(d); this.drawn.delete(d); }
-  place(d: Doll, id: string, gun: Xf): void { const f = d.root.dir(1, 0, 0); d.shown = true; this.drawn.set(d, { id, at: v3(d.root.x, d.root.y, d.root.z), yaw: Math.atan2(f[1]!, f[0]!) / DEG, gun: v3(gun.x, gun.y, gun.z) }); }
+  place(d: Doll, id: string, gun: Xf): void { const f = d.root.dir(1, 0, 0); d.shown = true; this.drawn.set(d, { id, at: v3(d.root.x, d.root.y, d.root.z), yaw: Math.atan2(f[1]!, f[0]!) / DEG, gun: v3(gun.x, gun.y, gun.z), finish: d.finish }); }
   hide(d: Doll): void { d.shown = false; this.drawn.delete(d); }
   shade(l: readonly { x: number }[]): void { this.shades = l; }
   dispose(): void { this.all.clear(); }
@@ -46,5 +47,6 @@ describe('the two who stand behind the menu', () => {
     standsOf('sarai').forEach((s, i) => { expect(all[i]!.at).toEqual(v3(s.x, s.y, s.z)); expect(all[i]!.gun.z - s.z).toBeLessThan(54); expect(all[i]!.gun.z - s.z).toBeGreaterThan(30); }); const was = all[0]!.gun, turned = all[0]!.yaw; for (let i = 0; i < 90; i++) q.draw('sarai', CAM, 1 / 60); const now = [...p.drawn.values()][0]!, far = Math.hypot(now.gun.x - was.x, now.gun.y - was.y, now.gun.z - was.z); expect(far).toBeGreaterThan(0.02); expect(far).toBeLessThan(3); expect(Math.abs(now.yaw - turned)).toBeLessThan(5);
   });
   it('can show every weapon there is, and draws a new one at once', () => { const p = new Paper(), q = new Parade(p); for (const w of WEAPONS) { q.hold(0, w.id); q.draw('taraz', CAM, 1 / 60); expect([...p.drawn.values()][0]!.id).toBe(w.id); for (let i = 0; i < 90; i++) q.draw('taraz', CAM, 1 / 30); const g = [...p.drawn.values()][0]!; expect([g.gun.x, g.gun.y, g.gun.z].every(Number.isFinite), w.id).toBe(true); } });
+  it('hold it in the finish that the player has chosen for it', () => { const p = new Paper(), q = new Parade(p), seen = (): (string | null)[] => { q.draw('sarai', CAM, 1 / 60); return [...p.drawn.values()].map((d) => d.finish); }; q.hold(0, 'qasqyr'); q.hold(1, 'sunqar'); expect(seen()).toEqual([null, null]); q.wears = { qasqyr: 'dala', tulki: 'ot' }; expect(seen()).toEqual(['dala', null]); q.hold(1, 'tulki'); expect(seen()).toEqual(['dala', 'ot']); q.wears = {}; expect(seen()).toEqual([null, null]); });
   it('stand elsewhere in another town, and go when they are not needed', () => { const p = new Paper(), q = new Parade(p); q.draw('sarai', CAM, 1 / 60); q.draw('almaty', CAM, 1 / 60); expect([...p.drawn.values()][0]!.at.x).toBeCloseTo(standsOf('almaty')[0]!.x, 3); q.clear(); expect(p.all.size).toBe(0); expect(p.shades).toHaveLength(0); q.clear(); });
 });

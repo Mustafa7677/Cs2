@@ -53,9 +53,10 @@ export function surfaceNets(f: Field, min: N3, max: N3, step: number): SdfMesh {
 
 /**
  * Collapses short edges in flat areas until the mesh has about `target` triangles.
- * `keep(i)` returns extra cost for vertices that must not move (borders, seams between materials).
+ * `keep(i)` returns extra cost for vertices that must not move (borders, seams between materials). `bend`: how far a triangle may turn
+ * away from the surface, as the cosine: less for what is seen from afar.
  */
-export function decimate(m: SdfMesh, target: number, keep: (i: number) => number = () => 0): SdfMesh {
+export function decimate(m: SdfMesh, target: number, keep: (i: number) => number = () => 0, bend = 0.25): SdfMesh {
   const n = m.pos.length / 3, P = Float64Array.from(m.pos), N = Float64Array.from(m.nor), remap = new Int32Array(n).map((_, i) => i), root = (i: number): number => { while (remap[i] !== i) { remap[i] = remap[remap[i]!]!; i = remap[i]!; } return i; };
   let tris = m.idx.slice(); const K = Float64Array.from({ length: n }, (_, i) => keep(i));
   for (let pass = 0; pass < 40 && tris.length / 3 > target * 1.02; pass++) {
@@ -71,7 +72,7 @@ export function decimate(m: SdfMesh, target: number, keep: (i: number) => number
       for (const v of [a, b]) for (const t of fan.get(v) ?? []) {
         const i = tris[t]!, j = tris[t + 1]!, k = tris[t + 2]!; if ((i === a || j === a || k === a) && (i === b || j === b || k === b)) continue;
         const q = [i, j, k].map((s) => (s === a || s === b ? [x, y, z] : [P[s * 3]!, P[s * 3 + 1]!, P[s * 3 + 2]!])) as [number[], number[], number[]], ux = q[1][0]! - q[0][0]!, uy = q[1][1]! - q[0][1]!, uz = q[1][2]! - q[0][2]!, vx = q[2][0]! - q[0][0]!, vy = q[2][1]! - q[0][1]!, vz = q[2][2]! - q[0][2]!, cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx, l = Math.hypot(cx, cy, cz);
-        if (l < 1e-9 || (cx * N[i * 3]! + cy * N[i * 3 + 1]! + cz * N[i * 3 + 2]!) / l < 0.25) { ok = false; break; }
+        if (l < 1e-9 || (cx * N[i * 3]! + cy * N[i * 3 + 1]! + cz * N[i * 3 + 2]!) / l < bend) { ok = false; break; }
       }
       if (!ok) continue;
       P[a * 3] = x; P[a * 3 + 1] = y; P[a * 3 + 2] = z; let nx = N[a * 3]! + N[b * 3]!, ny = N[a * 3 + 1]! + N[b * 3 + 1]!, nz = N[a * 3 + 2]! + N[b * 3 + 2]!; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; N[a * 3] = nx; N[a * 3 + 1] = ny; N[a * 3 + 2] = nz; K[a] = Math.max(K[a]!, K[b]!);

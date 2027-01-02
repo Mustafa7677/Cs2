@@ -10,7 +10,9 @@ import { coneOf, coolDown, scatter, type Stance } from './accuracy.ts';
 import { recoilAt, SLOT, type WeaponDef } from './defs.ts';
 
 /** `mag` of a grenade is how many of its kind are left. */
-export interface Carried { w: WeaponDef; mag: number; reserve: number }
+export interface Carried { w: WeaponDef; mag: number; reserve: number; /** The finish on it, null for none; not there as long as nobody has looked what its owner wants. */ skin?: string | null }
+/** Which finish somebody wants on each of their weapons. */
+export type Wears = Readonly<Record<string, string>>;
 export type ArmsPhase = 'none' | 'ready' | 'draw' | 'reload' | 'shellStart' | 'shell' | 'shellEnd' | 'shellBreak' | 'pin' | 'held' | 'throw';
 export interface ArmsState {
   items: Carried[]; active: number; /** What was in the hands before, never a grenade. */ previous: number; /** Asked for while a grenade was already on its way out of the hand, else -1. */ then: number;
@@ -62,6 +64,10 @@ export function newArms(defs: readonly WeaponDef[]): ArmsState {
 }
 export const carried = (w: WeaponDef): Carried => ({ w, mag: w.grenade ? w.max : w.mag, reserve: w.reserve });
 export const inHand = (s: ArmsState): Carried => s.items[s.active]!;
+/** The finish on a weapon that somebody carries. */
+export const skinOf = (s: ArmsState, id: string): string | null => s.items.find((i) => i.w.id === id)?.skin ?? null;
+/** Puts the finishes of somebody on what they have got anew. What they have found keeps its own. `was`: what they have wanted until now, if they have just chosen something else. */
+export function dress(s: ArmsState, wears: Wears, was?: Wears): void { for (const i of s.items) if (i.skin === undefined || (was && i.skin === (was[i.w.id] ?? null))) i.skin = wears[i.w.id] ?? null; }
 /** Can it be taken in hand? A grenade only while one is left, a stun gun only with its charge. */
 export const usable = (i: Carried): boolean => !(i.w.grenade || once(i.w)) || i.mag > 0;
 export const speedOf = (s: ArmsState): number => { const w = inHand(s).w; return s.zoom > 0 ? w.speedScoped : w.speed; };

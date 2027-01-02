@@ -32,9 +32,9 @@ describe('the clothes of the two sides', () => {
     expect(all).toBeGreaterThan(60); expect(alike.length / all, alike.slice(0, 5).join('; ')).toBeLessThan(0.01);
   });
   it('are baked into the files of people and of arms', () => {
-    const has = (tm: ArrayLike<number>, c: readonly number[]): boolean => { const [r, g, b] = c.map((v) => Math.round(v * 102)) as [number, number, number]; for (let i = 0; i < tm.length; i += 4) if (tm[i] === r && tm[i + 1] === g && tm[i + 2] === b) return true; return false; }, people = unpackModel(file('models/people.bin')).arrays;
+    const has = (tm: ArrayLike<number>, c: readonly number[]): boolean => { const [r, g, b] = c.map((v) => Math.round(v * 102)) as [number, number, number]; for (let i = 0; i < tm.length; i += 4) if (tm[i] === r && tm[i + 1] === g && tm[i + 2] === b) return true; return false; }, people = { ...unpackModel(file('models/people.bin')).arrays, ...unpackModel(file('models/people-near.bin')).arrays };
     for (const look of ['att', 'def'] as const) {
-      for (const [part, c] of Object.entries(WEAR[look])) for (const far of ['', 'Far']) if (!(far && (part === 'pad' || part === 'glove'))) expect(has(people[`${look}${far}tm`]!, c), `${look}${far} ${part}`).toBe(true);
+      for (const [part, c] of Object.entries(WEAR[look])) for (const far of ['Near', 'Mid', 'Far']) if (!(far === 'Far' && (part === 'pad' || part === 'glove'))) expect(has(people[`${look}${far}tm`]!, c), `${look}${far} ${part}`).toBe(true);
       const arms = unpackModel(file(`models/arms-${look}.bin`)).arrays; for (const s of ['r', 'l']) for (const part of ['sleeve', 'glove', 'pad'] as const) expect(has(arms[`${s}tm`]!, WEAR[look][part]), `arm ${look} ${s} ${part}`).toBe(true);
     }
   });

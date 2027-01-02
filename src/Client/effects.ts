@@ -3,7 +3,7 @@ import { Rng } from '../Engine/random.ts';
 import { Cases, type CaseKind } from '../Effects/cases.ts';
 import { MARK, Marks } from '../Effects/marks.ts';
 import { KIND, Particles } from '../Effects/particles.ts';
-import { bolt, breakPane, embers, erupt, explode, glare, hitDust, Loose, markOf, muzzleFire, smash, splash, trickle, wick } from '../Effects/recipes.ts';
+import { bolt, breakPane, embers, erupt, explode, glare, helmet, hitDust, Loose, markOf, muzzleFire, smash, splash, trickle, wick } from '../Effects/recipes.ts';
 import { Ripples } from '../Effects/ripples.ts';
 import { glowOf } from '../Effects/tongues.ts';
 import type { Blaze } from '../Game/flames.ts';
@@ -61,17 +61,17 @@ export class Effects {
     if (once(w)) { this.arcs.push({ from: () => by?.p ?? this.first.muzzle, to: { ...flights[0]!.end }, left: ARC, due: 0 }); return; }
     const m = by?.p ?? this.first.muzzle, s = by?.v ?? this.first.vel, d = flights[0]!.dir, scoped = !by && this.first.scope > 0.5; if (!scoped) { muzzleFire(m, d, s, w.fx.flash, w.fx.smoke, this.light(m), this.r, this.much * (by ? this.share(m) : 1), this.parts.add); if (w.fx.flash > 0) this.flashes.push({ p: ma(m, d, 10), power: w.fx.flash, age: 0, life: 0.05, far: 330, tint: FIRE }); }
     if (tracer) { const f = flights[0]!, a = by?.p ?? this.first.tracerFrom, l = sub(f.end, a), len = Math.hypot(l.x, l.y, l.z); if (len > 250) { const k = TRACER.speed / len; this.parts.add({ kind: KIND.STREAK, p: ma(a, l, 30 / len), v: v3(l.x * k, l.y * k, l.z * k), size: 0.42, life: Math.max(0.02, (len - 30) / TRACER.speed), color: [15, 9.5, 4], alpha: 0, trail: TRACER.length / TRACER.speed, rise: 0 }); } }
-    let budget = 26; for (const f of flights) for (const i of f.impacts) if (budget-- > 0) this.impact(i.p, i.n, f.dir, i.surface, i.kind === 'body' ? i.body! : 0, flights.length > 1 ? 0.45 : i.kind === 'exit' ? 0.7 : 1, i.kind, w, i.wet);
+    let budget = 26; for (const f of flights) for (const i of f.impacts) if (budget-- > 0) this.impact(i.p, i.n, f.dir, i.surface, i.kind === 'body' ? i.body! : 0, flights.length > 1 ? 0.45 : i.kind === 'exit' ? 0.7 : 1, i.kind, w, i.wet, i.group === 'head');
   }
   /** A bolt or pump throws its case only when it is worked. */
   eject(w: WeaponDef): void { if (this.first.scope > 0.5) return; const o = this.first.port; this.cases.eject(w.fx.case, o.p, o.d, this.first.vel, this.r); }
   /** The same for somebody else. */
   ejectAt(w: WeaponDef, o: { p: V3; d: V3 }, v: V3): void { this.cases.eject(w.fx.case, o.p, o.d, v, this.r); }
 
-  private impact(p: V3, n: V3, dir: V3, surface: number, body: number, much: number, kind: Impact['kind'], w: WeaponDef, wet = false): void {
+  private impact(p: V3, n: V3, dir: V3, surface: number, body: number, much: number, kind: Impact['kind'], w: WeaponDef, wet = false, head = false): void {
     much *= this.share(p); if (kind === 'water') { this.splash(p, much * (0.6 + 0.25 * Math.min(2, w.penetration))); return; } // under water no dust rises
     if (!wet) hitDust(surface, p, n, kind === 'exit' ? v3(-dir.x, -dir.y, -dir.z) : dir, this.light(ma(p, n, 4)), this.r, this.much * much, this.parts.add, this.ground(ma(p, n, 2)), this.loose.take(p, this.t));
-    if (body) { this.dummies.hole(body, p, dir, 0.42 + 0.1 * Math.min(2, w.penetration)); return; } const m = markOf(surface); if (m !== null && kind !== 'glass') this.marks.add(p, n, m, (surfaceName(surface) === 'metal' ? 1.5 : 2.1) * (0.8 + 0.18 * w.penetration) * this.r.range(0.85, 1.2) * (kind === 'exit' ? 1.25 : 1) * (w.pellets > 1 ? 0.75 : 1), m === MARK.WOOD ? this.r.range(-0.15, 0.15) : this.r.range(0, 6.28));
+    if (head) helmet(p, n, dir, this.r, this.much, this.parts.add); if (body) { this.dummies.hole(body, p, dir, 0.42 + 0.1 * Math.min(2, w.penetration)); return; } const m = markOf(surface); if (m !== null && kind !== 'glass') this.marks.add(p, n, m, (surfaceName(surface) === 'metal' ? 1.5 : 2.1) * (0.8 + 0.18 * w.penetration) * this.r.range(0.85, 1.2) * (kind === 'exit' ? 1.25 : 1) * (w.pellets > 1 ? 0.75 : 1), m === MARK.WOOD ? this.r.range(-0.15, 0.15) : this.r.range(0, 6.28));
   }
   /** Something goes into a pool at `p`; `power` 1 is a rifle bullet. */
   splash(p: V3, power: number): void { splash(p, this.light(v3(p.x, p.y, p.z + 6)), this.r, this.much, power, this.parts.add); this.ripples.add(p.x, p.y, Math.min(1.4, 0.35 + power * 0.65)); }

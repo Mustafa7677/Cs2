@@ -31,7 +31,9 @@ async function unzip(url: string, onBytes: (n: number) => void): Promise<Uint8Ar
 async function first(s: ReadableStream<Uint8Array<ArrayBuffer>>): Promise<Uint8Array> { const r = s.getReader(), { value } = await r.read(); void r.cancel(); return value ?? new Uint8Array(); }
 
 /** Sizes in bytes, only for the progress bar: a big town, and people with their arms. */
-const TOWN = 4_000_000, PEOPLE = 1_180_000;
+const TOWN = 4_000_000, PEOPLE = 1_500_000, NEAR = 900_000;
+/** Graphics cards from this fineness on get the people with every buckle; for the others the middle one is the nearest. */
+const FINE = 0.8;
 /** What is known only once the file is there. */
 const settle = (id: string, file: Uint8Array): Town => { const map = freshMap(id), baked = unpackBaked(file); drop(file); return { map, baked, nav: NavMesh.fromFile(baked.nav) }; };
 
@@ -40,8 +42,8 @@ export async function loadTown(id: string, base: string, tell: Tell): Promise<To
   let got = 0; tell('files', 0); const file = await unzip(`${base}maps/${id}.qmap`, (n) => tell('files', Math.min(1, (got += n) / TOWN) * 0.5)); tell('map', 0.5); await breathe(); return settle(id, file);
 }
 export async function loadAssets(g: GameRenderer, id: string, base: string, tell: Tell): Promise<Assets> {
-  let got = 0; const seen = (n: number): void => tell('files', Math.min(1, (got += n) / (TOWN + PEOPLE)) * 0.3); tell('files', 0);
-  const [town, attRaw, defRaw, peopleRaw] = await Promise.all([`maps/${id}.qmap`, 'models/arms-att.bin', 'models/arms-def.bin', 'models/people.bin'].map((f) => unzip(base + f, seen))) as [Uint8Array, Uint8Array, Uint8Array, Uint8Array];
-  tell('map', 0.3); await breathe(); const t = settle(id, town), arms = { att: unpackModel(attRaw), def: unpackModel(defRaw) }, people = unpackModel(peopleRaw);
+  let got = 0; const fine = g.q.lod >= FINE, all = TOWN + PEOPLE + (fine ? NEAR : 0), seen = (n: number): void => tell('files', Math.min(1, (got += n) / all) * 0.3); tell('files', 0);
+  const [town, attRaw, defRaw, peopleRaw, nearRaw] = await Promise.all([`maps/${id}.qmap`, 'models/arms-att.bin', 'models/arms-def.bin', 'models/people.bin', ...(fine ? ['models/people-near.bin'] : [])].map((f) => unzip(base + f, seen))) as [Uint8Array, Uint8Array, Uint8Array, Uint8Array, Uint8Array?];
+  tell('map', 0.3); await breathe(); const t = settle(id, town), arms = { att: unpackModel(attRaw), def: unpackModel(defRaw) }, people = unpackModel(peopleRaw); if (nearRaw) { const n = unpackModel(nearRaw); Object.assign(people.meta, n.meta); Object.assign(people.arrays, n.arrays); }
   tell('textures', 0.36); await breathe(); return { ...t, arms, people, arrays: await synthesize(g.r, MATERIAL_NAMES.slice(), g.q.texture, (n, all) => tell('textures', 0.36 + (n / all) * 0.44)) };
 }

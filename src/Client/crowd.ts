@@ -6,26 +6,29 @@ import { shiftOf } from '../Animation/carry.ts';
 import { idleClip } from '../Animation/clips.ts';
 import { twoHands } from '../Animation/viewmodel.ts';
 import { BONE } from '../Animation/figure.ts';
+import { felt, Flinch } from '../Animation/flinch.ts';
 import { Handling } from '../Animation/handling.ts';
 import { Ragdoll } from '../Animation/ragdoll.ts';
 import { euler, qmul, Xf } from '../Animation/xf.ts';
 import { CAM, DT, LOB } from '../Config/index.ts';
 import type { Fighter } from '../Game/fighter.ts';
 import type { Stage } from '../Game/session.ts';
-import type { Look } from '../Models/person.ts';
+import { headOf } from '../Models/detail.ts';
+import type { Look } from '../Models/wear.ts';
 import { HOLDS } from '../Models/weapons/holds.ts';
 import { MASK } from '../Physics/surfaces.ts';
 import { angleDelta, approach, clamp, DEG, forwardVec, lerp, saturate, v3, wrap180, type V3 } from '../Physics/vec.ts';
 import { eyeHeight } from '../Player/moveState.ts';
 import type { Doll, Shade } from '../Rendering/peopleView.ts';
 import type { CameraState } from '../Rendering/renderer.ts';
-import { inHand, type ArmsEvent } from '../Weapons/arms.ts';
+import { inHand, skinOf, type ArmsEvent } from '../Weapons/arms.ts';
 import type { WeaponDef } from '../Weapons/defs.ts';
 
 /** Whoever draws the bodies. */
 export interface Dolls {
-  add(look: Look): Doll | null; remove(d: Doll): void; hide(d: Doll): void; /** Soft dark spots on the ground. */ shade(list: readonly Shade[]): void; dispose(): void;
-  place(d: Doll, weapon: string, gun: Xf, part: (name: string, out: Xf) => boolean, cam: { x: number; y: number; z: number }, light?: number): void;
+  /** `head`: 0, 1 or 2, see headOf. */
+  add(look: Look, head: number): Doll | null; remove(d: Doll): void; hide(d: Doll): void; /** Soft dark spots on the ground. */ shade(list: readonly Shade[]): void; dispose(): void;
+  place(d: Doll, weapon: string, gun: Xf, part: (name: string, out: Xf) => boolean, cam: { x: number; y: number; z: number; fov: number }, light?: number): void;
 }
 /** One tick in the life of somebody. */
 interface Still { x: number; y: number; z: number; yaw: number; pitch: number; eye: number; duck: number; vx: number; vy: number; vz: number; gait: number; ground: boolean }
@@ -37,10 +40,14 @@ const STEP = 4.5, MOST = 26;
 const SHADOW = 800;
 /** Behind so much smoke nothing at all is left of somebody. */
 const THICK = 5;
+/** A bullet that takes so much health is as strong a blow as there is; a blast throws people about up to so many of its radii. */
+const BLOWN = 1.5; export const STRONG = 75;
+/** So near to the middle of somebody a blade has met them, HU. */
+const THERE = 22;
 
 const still = (f: Fighter): Still => { const s = f.player; return { x: s.pos.x, y: s.pos.y, z: s.pos.z, yaw: f.yaw, pitch: f.pitch, eye: eyeHeight(s), duck: s.duck, vx: s.vel.x, vy: s.vel.y, vz: s.vel.z, gait: s.gait, ground: s.onGround || s.onLadder }; };
 class Guest {
-  readonly f: Fighter; doll: Doll | null = null; readonly hands = new Handling(); a: Still; b: Still; life: number; lag = 0; /** Time that the hands have not seen yet. */ owed = 0; /** In the picture and not behind a wall or thick smoke. */ open = false; /** Not behind any smoke that hides who it is. */ clear = false; near = false; readonly gun = new Xf(); /** Between feet and eyes of the last picture. */ readonly at = v3(); eye = 64;
+  readonly f: Fighter; doll: Doll | null = null; readonly hands = new Handling(); readonly flinch = new Flinch(); a: Still; b: Still; life: number; lag = 0; /** Time that the hands have not seen yet. */ owed = 0; /** In the picture and not behind a wall or thick smoke. */ open = false; /** Not behind any smoke that hides who it is. */ clear = false; near = false; readonly gun = new Xf(); /** Between feet and eyes of the last picture. */ readonly at = v3(); eye = 64;
   constructor(f: Fighter) { this.f = f; this.life = f.life; this.a = this.b = still(f); this.take(); }
   /** Has the weapon of the moment in the hands, without drawing it. */
   take(): void { const w = inHand(this.f.arms).w, vm = this.hands.vm; vm.setWeapon(w.id, idleClip(twoHands(w.id))); vm.offset = shiftOf(w.id); vm.auto = w.time.cycle === undefined; vm.onDone = null; }
@@ -59,7 +66,7 @@ export class Crowd {
   tick(): void {
     const now = this.stage.game.people; for (const [f, g] of this.guests) if (!now.includes(f)) { if (g.doll) this.dolls.remove(g.doll); this.guests.delete(f); }
     for (const f of now) {
-      const g = this.guest(f), s = still(f); if (g.life !== f.life) { g.life = f.life; g.a = g.b = s; g.lag = 0; g.take(); continue; }
+      const g = this.guest(f), s = still(f); if (g.life !== f.life) { g.life = f.life; g.a = g.b = s; g.lag = 0; g.flinch.rest(); g.take(); continue; }
       const dz = s.z - g.b.z + g.lag; if (s.ground && g.b.ground && Math.abs(s.z - f.player.pos.z) < 1 && Math.abs(dz) > STEP) g.lag = clamp(g.lag - dz, -MOST, MOST); g.lag = approach(g.lag, 0, Math.max(CAM.stepSmoothSpeed, Math.abs(g.lag) * 9) * DT); s.z += g.lag; g.a = g.b; g.b = s;
     }
   }
@@ -67,9 +74,13 @@ export class Crowd {
   on(f: Fighter, e: ArmsEvent): void { const g = this.guest(f); g.hands.on(e, f.arms); if (e.type === 'draw') g.hands.vm.offset = shiftOf(e.w.id); }
   /** Somebody plants the bomb or defuses it. */
   labour(f: Fighter, what: 'plant' | 'defuse'): void { const { hands } = this.guest(f); hands.work(what); hands.vm.offset = shiftOf(hands.vm.id); }
+  /** A bullet or a blade meets somebody at `p`, on its way along `dir`, and takes `damage`. Who it was is not always known: then it is whoever stands there. */
+  struck(id: number | null, p: V3, dir: V3, damage: number, head: boolean): void { for (const g of this.guests.values()) if ((id === null ? Math.hypot(g.f.player.pos.x - p.x, g.f.player.pos.y - p.y) < THERE && Math.abs(g.f.player.pos.z + 36 - p.z) < 44 : g.f.id === id) && g.f.dead <= 0) { const { pos } = g.f.player, [x, y] = felt(dir, g.f.yaw), [, aside] = felt({ x: p.x - pos.x, y: p.y - pos.y }, g.f.yaw); g.flinch.hit(x, y, aside, damage / STRONG, head); } }
+  /** Something goes off at `p`; `radius`, HU, is that of the blast. */
+  shaken(p: V3, radius: number): void { for (const g of this.guests.values()) { const q = g.f.player.pos, x = q.x - p.x, y = q.y - p.y, d = Math.hypot(x, y, q.z + 36 - p.z), k = 1 - d / (radius * BLOWN); if (k <= 0 || g.f.dead > 0) continue; const l = Math.hypot(x, y) || 1, [a, b] = felt({ x: x / l, y: y / l }, g.f.yaw); g.flinch.hit(a, b, g.f.id % 2 ? 4 : -4, k, true); } }
   /** Somebody falls: `dir` is where the last hit pushes. */
   fall(f: Fighter, w: WeaponDef | null, dir: V3, head: boolean): void {
-    const g = this.guest(f), id = inHand(f.arms).w.id; g.doll ??= this.dolls.add(f.look); if (!g.doll) return; const doll = g.doll; this.pose(g, 1, 0); g.doll = null;
+    const g = this.guest(f), id = inHand(f.arms).w.id; g.doll ??= this.dolls.add(f.look, headOf(f.id)); if (!g.doll) return; const doll = g.doll; doll.finish = skinOf(f.arms, id); this.pose(g, 1, 0); g.doll = null;
     const k = clamp(60 + (w ? w.damage * w.pellets : 30) * 1.7, 90, 270), rag = new Ragdoll(this.stage.game.world, doll.figure, doll.root, g.gun, HOLDS[id]?.muzzle[0] ?? 12, { ...f.player.vel }, v3(dir.x * k, dir.y * k, Math.max(dir.z, -0.2) * k + 20), head ? 'head' : 'chest', (f.id % 9973) + f.life);
     doll.root.rot([0, 0, 0, 1]); this.fallen.push({ who: f, doll, rag, weapon: this.stage.game.drops && !inHand(f.arms).w.melee ? '' : id, gun: g.gun.clone(), t: 0, floor: doll.root.z }); if (this.fallen.length > (this.shadows ? 8 : 4)) this.dolls.remove(this.fallen.shift()!.doll);
   }
@@ -82,7 +93,7 @@ export class Crowd {
       if (f === this.hidden) { g.open = g.near = g.clear = false; if (g.doll?.shown) this.dolls.hide(g.doll); this.work(g, alpha); this.middle(g, alpha); continue; }
       const p = g.b, near = Math.hypot(p.x - cam.x, p.y - cam.y), needed = this.shadows && near < SHADOW, ahead = look(p.x, p.y, p.z + 36, 60); if (!ahead) g.open = g.near = g.clear = false; else if (!g.near || (this.n + f.id) % 3 === 0) { g.near = true; const m = this.before(cam, p); g.open = m < THICK; g.clear = m <= LOB.blind; }
       if (!needed && !g.open) { if (g.doll?.shown) this.dolls.hide(g.doll); if (g.owed > 0.25) this.work(g, 1); this.middle(g, alpha); continue; }
-      g.doll ??= this.dolls.add(f.look); if (!g.doll) continue; this.pose(g, alpha, g.owed); const { id, parts } = g.hands.vm; this.dolls.place(g.doll, parts.get('body')?.show === false ? '' : id, g.gun, g.part, cam); const s = this.shadeOf(g); if (s) dark.push(s);
+      g.doll ??= this.dolls.add(f.look, headOf(f.id)); if (!g.doll) continue; this.pose(g, alpha, g.owed); const { id, parts } = g.hands.vm; g.doll.finish = skinOf(f.arms, id); this.dolls.place(g.doll, parts.get('body')?.show === false ? '' : id, g.gun, g.part, cam); const s = this.shadeOf(g); if (s) dark.push(s);
     }
     for (const b of [...this.fallen]) {
       b.t += dt; if (b.t > STAY + SINK) { this.dolls.remove(b.doll); this.fallen.splice(this.fallen.indexOf(b), 1); continue; } b.rag.step(dt); const m = b.rag.middle; if (b.who === this.hidden || (!look(m.x, m.y, m.z, 60) && !this.shadows)) { this.dolls.hide(b.doll); continue; }
@@ -99,7 +110,7 @@ export class Crowd {
   }
   private pose(g: Guest, k: number, dt: number): void {
     g.owed = dt; this.work(g, k); this.middle(g, k); const { a, b } = g, d = g.doll!, yaw = a.yaw + angleDelta(a.yaw, b.yaw) * k, c = Math.cos(yaw * DEG), n = Math.sin(yaw * DEG), vx = lerp(a.vx, b.vx, k), vy = lerp(a.vy, b.vy, k), w = inHand(g.f.arms).w;
-    d.root.pos(g.at.x, g.at.y, g.at.z).rot(euler(0, 0, yaw)); d.figure.solve({ pitch: lerp(a.pitch, b.pitch, k), eye: g.eye, duck: lerp(a.duck, b.duck, k), vf: vx * c + vy * n, vl: -vx * n + vy * c, gait: lerp(a.gait, b.gait, k), ground: b.ground, way: w.slot > 2 ? 'blade' : w.slot === 2 ? 'short' : 'long' }, g.hands.vm); g.gun.mul(d.root, d.figure.gun);
+    d.root.pos(g.at.x, g.at.y, g.at.z).rot(euler(0, 0, yaw)); d.figure.solve({ pitch: lerp(a.pitch, b.pitch, k), eye: g.eye, duck: lerp(a.duck, b.duck, k), vf: vx * c + vy * n, vl: -vx * n + vy * c, gait: lerp(a.gait, b.gait, k), ground: b.ground, way: w.slot > 2 ? 'blade' : w.slot === 2 ? 'short' : 'long', jolt: g.flinch.step(dt) }, g.hands.vm); g.gun.mul(d.root, d.figure.gun);
   }
   /** How much smoke is before the part of somebody that is seen best; more than any smoke if walls hide all of them. */
   private before(c: V3, p: Still): number { let least = Infinity; const { world: w, air } = this.stage.game, smoky = air.clouds.length > 0, l = Math.hypot(p.x - c.x, p.y - c.y) || 1, sx = (-(p.y - c.y) / l) * 17, sy = ((p.x - c.x) / l) * 17; for (const [side, up] of LOOKS) { const q = v3(p.x + sx * side, p.y + sy * side, p.z + p.eye * up); if (!w.visible(c, q)) continue; if (!smoky) return 0; least = Math.min(least, air.murk(c, q)); if (least <= LOB.blind) break; } return least; }

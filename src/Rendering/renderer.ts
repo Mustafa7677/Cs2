@@ -162,10 +162,10 @@ export class GameRenderer {
     const e = map.meta.env, u = this.shared;
     if (this.sky) (u.uSunDir!.value as THREE.Vector3).copy(this.sky.sun);
     (u.uSunCol!.value as THREE.Vector3).set(e.sunColor[0], e.sunColor[1], e.sunColor[2]).multiplyScalar(e.sunPower);
-    (u.uFogCol!.value as THREE.Vector4).set(e.fogColor[0], e.fogColor[1], e.fogColor[2], 1); (u.uFogP!.value as THREE.Vector4).set(e.fogDensity, e.fogHeight, map.bounds.z0, 0.55);
+    (u.uFogCol!.value as THREE.Vector4).set(e.fogColor[0], e.fogColor[1], e.fogColor[2], 1); (u.uFogP!.value as THREE.Vector4).set(e.fogDensity * 0.7, e.fogHeight, map.bounds.z0, 0.55);
     (u.uDustCol!.value as THREE.Vector4).set(e.ground[0] * 1.12, e.ground[1] * 1.1, e.ground[2] * 1.06, Math.min(1, e.dust));
     Object.assign(this.post.grade, { exposure: e.exposure, saturation: e.saturation, warmth: e.warmth, contrast: e.contrast, brightness: this.brightness });
-    this.post.setAir(0.00008 * (0.4 + e.dust), 420, 0, 1700, new THREE.Vector3(e.fogColor[0], e.fogColor[1], e.fogColor[2]));
+    this.post.setAir(0.00005 * (0.4 + e.dust), 420, 0, 1700, new THREE.Vector3(e.fogColor[0], e.fogColor[1], e.fogColor[2]));
   }
   private drawDepth(root: THREE.Object3D, s: SunShadow): void {
     const old: [THREE.Mesh, THREE.Material | THREE.Material[], boolean][] = [];
@@ -211,7 +211,7 @@ export class GameRenderer {
     r.render(this.scene, c);
     const out = this.post.compose(r, this.main.texture, this.main.depthTexture!, c);
     r.setRenderTarget(out); r.render(this.overlay, c);
-    this.post.sharpen = 0.14 + 0.3 * Math.min(1, Math.max(0, this.stretch - 1)); this.post.finish(r, dt, null);
+    this.post.sharpen = 0.15 + 0.06 * Math.min(1, Math.max(0, this.stretch - 1)); this.post.finish(r, dt, null);
     this.info.calls = r.info.render.calls; this.info.triangles = r.info.render.triangles;
   }
 

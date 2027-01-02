@@ -3,8 +3,9 @@ import type { CaseKind } from '../Effects/cases.ts';
 import { hashString, Rng } from '../Engine/random.ts';
 import { SURFACES, type SurfaceName } from '../Physics/surfaces.ts';
 import { weapon, type WeaponDef } from '../Weapons/defs.ts';
+import { BOWS } from './score.ts';
 import { STRINGS, TUNE_KEYS } from './tune.ts';
-import { ambience, beep, blast, brass, clink, dryClick, flare, handling, HANDLING, hurt, pluck, RATE, ringing, room, shatter, shot, step, strike, thud, tick, type AmbienceKind, type HandlingSound, type RoomKind, type Wave } from './synth.ts';
+import { ambience, beep, blast, bow, brass, clink, drum, dryClick, flare, handling, HANDLING, hurt, pluck, RATE, ringing, room, shatter, shot, step, strike, thud, tick, type AmbienceKind, type HandlingSound, type RoomKind, type Wave } from './synth.ts';
 
 /** Several recordings of one sound keep repetition from being noticed. */
 const COUNT: Record<string, number> = { shot: 3, step: 5, strike: 4, hand: 2, brass: 4, shatter: 2, thud: 2, clink: 3, blast: 2, flare: 2 };
@@ -41,7 +42,10 @@ export function compose(key: string, n: number): Wave {
     case 'mark': return a === 'foe' ? strum(r, 0.5, [G * 3, 0, 0.22, 1], [G * 3, 0.1, 0.4, 0.9]) : strum(r, 0.45, [D * 4, 0, 0.45, 1], [D * 6, 0.012, 0.3, 0.35]);
     case 'word': return strum(r, 0.35, [G * 2, 0, 0.09, 1], [D * 4, 0.045, 0.14, 0.8]);
     case 'string': return pluck(STRINGS[+a]!, 1.9, 0.4, r);
+    case 'drum': return drum(a as Parameters<typeof drum>[0], r);
+    case 'bow': return bow(BOWS[+a]!, r);
     case 'press': return strum(r, 0.5, [D * 2, 0, 0.3, 1]);
+    case 'news': return strum(r, 0.5, [G * 2, 0, 0.4, 0.7], [D * 4, 0.075, 0.5, 0.9], [G * 4, 0.15, 0.6, 0.8], [D * 6, 0.225, 1, 0.75], [G * 2, 0.23, 1, 0.45]);
     case 'hover': return strum(r, 0.3, [G * 4, 0, 0.08, 1]);
     default: throw new Error(`Unknown sound "${key}"`);
   }
@@ -61,6 +65,6 @@ export function make(key: string, n: number): Made { const [kind, a = ''] = key.
 export const soundsOf = (w: WeaponDef): string[] => (w.grenade ? (w.id === 'molotov' ? [] : [`blast:${w.id}`]) : w.slot < 4 && w.class !== 'melee' ? [`shot:${w.id}`] : []);
 /** What a session will need soon: made before it begins, so nothing has to be computed at the first shot. The menu is heard first. */
 export const STARTERS = (loadout: readonly string[]): string[] => [
-  'press', 'hover', ...TUNE_KEYS, 'air:wind', 'room:court', ...loadout.flatMap((id) => soundsOf(weapon(id))), 'dry', 'hurt', 'hit:body', 'hit:head', 'kill:body', 'kill:head', 'spawn', 'died', 'shatter', 'thud', 'beep', 'go', 'mark:place', 'mark:foe', 'word', 'planted', 'round:ours', 'round:theirs', 'blast:resonator', 'flare', 'clink:hard', 'clink:soft', 'ringing',
+  'press', 'hover', 'news', ...TUNE_KEYS, 'air:wind', 'room:court', ...loadout.flatMap((id) => soundsOf(weapon(id))), 'dry', 'hurt', 'hit:body', 'hit:head', 'kill:body', 'kill:head', 'spawn', 'died', 'shatter', 'thud', 'beep', 'go', 'mark:place', 'mark:foe', 'word', 'planted', 'round:ours', 'round:theirs', 'blast:resonator', 'flare', 'clink:hard', 'clink:soft', 'ringing',
   ...SURFACES.flatMap((s) => [`step:${s}`, `strike:${s}`]), ...HANDLING.map((h) => `hand:${h}`), ...['pistol', 'magnum', 'rifle', 'long', 'shell'].flatMap((k) => [`brass:${k}:hard`, `brass:${k}:soft`]),
 ];

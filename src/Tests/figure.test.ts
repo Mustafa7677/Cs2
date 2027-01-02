@@ -1,16 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { carry } from '../Animation/carry.ts';
 import { UPPER_ARM } from '../Animation/arms.ts';
-import { ARM_L, ARM_R, BONE, Figure, LEG, type Posture } from '../Animation/figure.ts';
+import { ARM_L, ARM_R, BONE, LEG, type Posture } from '../Animation/figure.ts';
 import type { Xf } from '../Animation/xf.ts';
 import { CAM, DT } from '../Config/index.ts';
 import { FOREARM } from '../Models/hand.ts';
 import { v3, type V3 } from '../Physics/vec.ts';
 import { strideLength } from '../Player/movement.ts';
 import { WEAPONS } from '../Weapons/defs.ts';
+import { make } from './posed.ts';
 
-const HELD = WEAPONS.filter((w) => w.slot <= 3).map((w) => w.id), STAND: Posture = { pitch: 0, eye: CAM.standEye, duck: 0, vf: 0, vl: 0, gait: 0, ground: true };
-const dist = (a: Xf, b: Xf): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), make = (p: Partial<Posture> = {}, id = 'qasqyr'): Figure => { const f = new Figure(); f.solve({ ...STAND, ...p }, carry(id)); return f; };
+const HELD = WEAPONS.filter((w) => w.slot <= 3).map((w) => w.id), dist = (a: Xf, b: Xf): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const POSES: Partial<Posture>[] = [{}, { pitch: 60 }, { pitch: -60 }, { duck: 1, eye: CAM.crouchEye }, { duck: 1, eye: CAM.crouchEye, pitch: -50 }, { duck: 0.5, eye: 55 }, { vf: 250, gait: 0.2 }, { vf: 250, gait: 0.7 }, { vf: -200, gait: 0.4 }, { vl: 220, gait: 0.1 }, { vl: -220, gait: 0.6 }, { ground: false, vf: 200 }];
 
 describe('the skeleton of a person', () => {

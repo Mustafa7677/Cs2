@@ -5,10 +5,11 @@ import { BONE } from '../Animation/figure.ts';
 import { twoHands, ViewModel } from '../Animation/viewmodel.ts';
 import { euler, Xf } from '../Animation/xf.ts';
 import { CAM } from '../Config/index.ts';
-import type { Look } from '../Models/person.ts';
+import type { Look } from '../Models/wear.ts';
 import { DEG, forwardVec, type V3 } from '../Physics/vec.ts';
 import type { CameraState } from '../Rendering/renderer.ts';
 import type { Doll } from '../Rendering/peopleView.ts';
+import type { Wears } from '../Weapons/arms.ts';
 import { weapon } from '../Weapons/defs.ts';
 import type { Dolls } from './crowd.ts';
 
@@ -27,6 +28,8 @@ const SPOTS: Record<string, readonly [number, number, number, number]> = {
   // from the yard of the Horde to its street
   syganaq: [200, 1620, 32.03, 290],
 };
+/** Which head each of them has. */
+const FACES = [0, 1] as const;
 /** How far each of them stands beside the middle, and how far they turn away from the camera, HU and degrees. */
 const STAND = [[-20, 22], [22, -26]] as const;
 /** Distance of the camera and its height over the ground; its angle; half the width that has to be in the picture; the height of a helmet, and where in the picture it ends. */
@@ -48,20 +51,21 @@ export function standsOf(town: string): (V3 & { yaw: number })[] { const [x, y, 
 
 interface Poser { look: Look; vm: ViewModel; id: string; doll: Doll | null; gun: Xf; /** Seconds until the next look at the weapon. */ due: number }
 export class Parade {
+  /** The finishes that the player has chosen. */ wears: Wears = {};
   private dolls: Dolls; private two: Poser[]; private t = 0; private turned = new Xf();
   constructor(dolls: Dolls) { this.dolls = dolls; this.two = (['att', 'def'] as const).map((look, i) => ({ look, vm: new ViewModel(), id: '', doll: null, gun: new Xf(), due: LOOKS[0] * (1 + i * 0.7) })); ['qasqyr', 'sunqar'].forEach((id, i) => { this.hold(i, id); this.rest(i, 0.001); }); }
   /** One of them takes another weapon; nothing happens if it is there already. */
   hold(i: number, id: string): void { const p = this.two[i]!, w = weapon(id); if (p.id === id) return; p.id = id; p.vm.offset = shiftOf(id); p.vm.setWeapon(id, drawClip(w.anim, w.time.draw, twoHands(id))); p.vm.onDone = () => this.rest(i, 0.35); p.due = LOOKS[1]; }
   private rest(i: number, blend: number): void { const { vm, id } = this.two[i]!; vm.onDone = null; vm.play(guardClip(wayOf(id), twoHands(id), i), blend, true); }
   /** Call for every picture. */
-  draw(town: string, cam: V3, dt: number): void {
+  draw(town: string, cam: V3 & { fov: number }, dt: number): void {
     this.t += dt; const { t } = this, stands = standsOf(town);
     this.two.forEach((p, i) => {
-      const s = stands[i]!, { vm } = p, w = weapon(p.id), n = i * 2.1, yaw = s.yaw + 1.6 * Math.sin(t * 0.43 + n), pitch = 1.1 * Math.sin(t * 0.61 + n * 1.7), d = (p.doll ??= this.dolls.add(p.look)); if (!d) return;
+      const s = stands[i]!, { vm } = p, w = weapon(p.id), n = i * 2.1, yaw = s.yaw + 1.6 * Math.sin(t * 0.43 + n), pitch = 1.1 * Math.sin(t * 0.61 + n * 1.7), d = (p.doll ??= this.dolls.add(p.look, FACES[i]!)); if (!d) return;
       if ((p.due -= dt) < 0) { p.due = LOOKS[0] + (LOOKS[1] - LOOKS[0]) * (0.5 + 0.5 * Math.sin(t * 7.3 + n)); vm.play(inspectClip(w.anim, w.time.inspect), 0.4); vm.onDone = () => this.rest(i, 0.5); }
       vm.update({ yaw, pitch, vf: 0, vl: 0, vz: 0, phase: 0, stride: 0, grounded: true, crouch: 0, scope: 0, dt }); d.root.pos(s.x, s.y, s.z).rot(euler(0, 0, yaw)); d.figure.solve({ pitch, eye: CAM.standEye + 0.25 * Math.sin(t * 1.35 + n), duck: 0, vf: 0, vl: 0, gait: 0, ground: true, way: wayOf(p.id) }, vm);
       // the head looks to the camera
-      const h = d.figure.bones[BONE.head]!; h.mul(h, this.turned.pos(0, 0, 0).rot(euler(0, 0, -STAND[i]![1] * 0.75))); p.gun.mul(d.root, d.figure.gun); this.dolls.place(d, vm.parts.get('body')?.show === false ? '' : p.id, p.gun, (name, o) => { const q = vm.parts.get(name); if (!q?.show) return false; o.copy(q.xf); return true; }, cam);
+      const h = d.figure.bones[BONE.head]!; h.mul(h, this.turned.pos(0, 0, 0).rot(euler(0, 0, -STAND[i]![1] * 0.75))); p.gun.mul(d.root, d.figure.gun); d.finish = this.wears[p.id] ?? null; this.dolls.place(d, vm.parts.get('body')?.show === false ? '' : p.id, p.gun, (name, o) => { const q = vm.parts.get(name); if (!q?.show) return false; o.copy(q.xf); return true; }, cam);
     });
     this.dolls.shade(this.two.flatMap((p, i) => (p.doll ? [{ x: stands[i]!.x, y: stands[i]!.y, z: stands[i]!.z, r: 19, k: 1 }] : [])));
   }

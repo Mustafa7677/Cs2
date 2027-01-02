@@ -79,7 +79,7 @@ const panel = (f: Field, t: number, region: Region, round = 0.06): Field => (x, 
 
 /** All pieces of one right arm. The left arm uses the same pieces mirrored. `share` below 1 is for arms seen from afar: that part of the triangles, and nothing small. */
 export function sculptArm(team: Look, side: 'r' | 'l', fine: number, share = 1): SculptPiece[] {
-  const out: SculptPiece[] = [], add = (f: Field, min: N3, max: N3, step: number, target: number, mat: string, tint: RGB, uv = 1, wear = 0): void => { if (share < 1 && target < 650) return; const m = surfaceNets(f, min, max, (step * (share < 1 && target > 3000 ? 1.7 : 1)) / fine); out.push({ mesh: decimate(m, target * fine * share), mat, tint, uv, wear }); };
+  const out: SculptPiece[] = [], add = (f: Field, min: N3, max: N3, step: number, target: number, mat: string, tint: RGB, uv = 1, wear = 0): void => { if (share < 1 && target < 650) return; const m = surfaceNets(f, min, max, (step * (share < 1 && target > 3000 ? 1.7 : 1)) / fine); out.push({ mesh: decimate(m, target * fine * share, undefined, share > 0.1 ? 0.25 : share > 0.05 ? 0.1 : -0.2), mat, tint, uv, wear }); };
   const A = team === 'att', { glove, pad, sleeve } = WEAR[team];
   // glove with fine creases at the joints
   const crease: Field = (x, y, z) => { let c = 0; for (let f = 0; f < 5; f++) for (let j = 1; j < 3; j++) { const p = AXES[f]![j]!, q = AXES[f]![j + 1]!, dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2], l = Math.hypot(dx, dy, dz), s = ((x - p[0]) * dx + (y - p[1]) * dy + (z - p[2]) * dz) / l, r = Math.hypot(x - p[0], y - p[1], z - p[2]); if (r < 0.7) c += Math.cos(s * 22) * Math.exp(-s * s * 22) * 0.02; } return c; };
@@ -113,7 +113,7 @@ export function sculptArm(team: Look, side: 'r' | 'l', fine: number, share = 1):
   add((x, y, z) => roundBox(x, Math.hypot(y, z * 1.28), 0, [-0.95, 1.28, 0], [0.62, 0.12, 1], 0.09) + wobble(x * 2, y * 2, z * 2) * 0.012, [-1.8, -1.7, -1.4], [-0.1, 1.7, 1.4], 0.085, 700, A ? 'leather' : 'nylon', A ? [0.4, 0.27, 0.18] : [0.28, 0.3, 0.32], 1, 0.3);
   add((x, y, z) => roundBox(x, y, z, [-0.95, -0.35, 1.04], [0.42, 0.8, 0.1], 0.07), [-1.6, -1.4, 0.7], [-0.3, 0.7, 1.35], 0.07, 200, 'nylon', A ? [0.5, 0.38, 0.26] : [0.4, 0.55, 0.6], 1, 0.2);
   // sleeve with folds that bunch up toward the elbow
-  add((x, y, z) => { const r = Math.hypot(y, z * 1.1), a = Math.atan2(z, y), t = Math.max(0, Math.min(1, (-x - 1.3) / 10)), fold = Math.sin(x * 2.3 + Math.sin(a * 2 + x * 0.6) * 1.5) * (0.04 + 0.11 * t) + wobble(x * 0.9, y * 0.8, z * 0.8) * 0.09; return smax((r - sleeveR(x) - fold) * 0.8, Math.max(-SLEEVE_CUT - x, x + 1.25), 0.12); }, [-12.6, -2.9, -2.8], [-1, 2.9, 2.8], 0.17, 3400, 'camo', sleeve, 1, 0);
+  add((x, y, z) => { const r = Math.hypot(y, z * 1.1), a = Math.atan2(z, y), t = Math.max(0, Math.min(1, (-x - 1.3) / 10)), fold = Math.sin(x * 2.3 + Math.sin(a * 2 + x * 0.6) * 1.5) * (0.04 + 0.11 * t) + wobble(x * 0.9, y * 0.8, z * 0.8) * 0.09; return smax((r - sleeveR(x) - fold) * 0.8, Math.max(-SLEEVE_CUT - x, x + 1.25), 0.12); }, [-12.6, -2.9, -2.8], [-1, 2.9, 2.8], 0.17, 3400, A ? 'cloth' : 'camo', sleeve, 1, 0);
   return out;
 }
 

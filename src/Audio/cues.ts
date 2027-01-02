@@ -16,7 +16,10 @@ export interface Cue { key: string; gain: number; /** Place in the world; withou
 /** Speed of sound, HU/s. */
 const SOUND = 13500, dist = (a: V3, b: V3): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), SOFT = ['sand', 'dirt', 'grass', 'fabric', 'water', 'flesh'], far = (p: V3, ear: V3): number => dist(p, ear) / SOUND;
 
-export function cuesOf(e: GameEvent, ear: V3): Cue[] {
+/** So much higher sounds everybody who falls after the one before: steps of the scale of the dombra. */
+export const RISE: readonly number[] = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3];
+/** `nth`: how many the player has brought down in a row by now. */
+export function cuesOf(e: GameEvent, ear: V3, nth = 1): Cue[] {
   switch (e.type) {
     case 'shot': {
       const hits = e.flights.flatMap((f) => f.impacts.slice(0, 2)).filter((i) => !i.wet && (i.kind !== 'exit' || dist(i.p, ear) < 500)).sort((a, b) => a.dist - b.dist).slice(0, e.flights.length > 1 ? 3 : 2), many = e.flights.length > 1 ? 0.6 : 1;
@@ -32,7 +35,7 @@ export function cuesOf(e: GameEvent, ear: V3): Cue[] {
     case 'hurt': return [{ key: 'hurt', gain: clamp(0.4 + e.amount / 60, 0.4, 1), signal: true }];
     case 'died': return [{ key: 'died', gain: 0.8, signal: true }];
     case 'spawn': return [{ key: 'spawn', gain: 0.5, signal: true }];
-    case 'hit': return [{ key: `${e.killed ? 'kill' : 'hit'}:${e.group === 'head' ? 'head' : 'body'}`, gain: e.killed ? 0.5 : 0.42, delay: Math.min(0.06, far(e.p, ear)), signal: true }];
+    case 'hit': return [{ key: `${e.killed ? 'kill' : 'hit'}:${e.group === 'head' ? 'head' : 'body'}`, gain: e.killed ? 0.5 : 0.42, delay: Math.min(0.06, far(e.p, ear)), signal: true, ...(e.killed && nth > 1 && { rate: RISE[Math.min(nth, RISE.length) - 1]! }) }];
     case 'glass': return [{ key: 'shatter', gain: 1, at: e.p, near: 170, send: 0.4, delay: far(e.p, ear) }];
     case 'cut': return [{ key: `strike:${e.body ? 'fabric' : surfaceName(e.surface)}`, gain: e.body ? 0.7 : 0.4, at: e.p, near: 90, rate: e.body ? 1.08 : 1.25, send: 0.25 }];
     case 'thud': return [{ key: 'thud', gain: clamp(e.speed / 3, 0.4, 1), at: e.p, near: 130, send: 0.35, delay: far(e.p, ear) }];

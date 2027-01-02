@@ -12,6 +12,7 @@ import { boardOf, fallOf, reportOf, type FallLine, type Named } from './boardMat
 import { BoardView } from './boardView.ts';
 import { el, put } from './dom.ts';
 import { told } from './keyNames.ts';
+import { Laurels, type LaurelDeeds } from './laurels.ts';
 import { Lines, nameOf, sideOf } from './lines.ts';
 import { aimedAt, atLast, endOf, foremost, linesOf, onScreen, rowsOf, wonBy, woundAt } from './matchMath.ts';
 import { breakOf, SHOW } from './siegeMath.ts';
@@ -34,8 +35,8 @@ const NEAR = 750;
 const ASIDE = 70, OVER = 15;
 
 export class MatchHud {
-  /** Tab is held. */ table = false; private c: Client; private feed = new Lines('feed', LINES, LINE); private board = new BoardView(); private told = el('p', 'told'); private wounds = el('div', 'wounds'); private tags = el('div', 'tags'); private named = new Map<Fighter, HTMLElement>(); private loud = new Map<Fighter, number>(); /** Enemies whom others of the own side see. */ private spotter = new Spotter(); private t = 0; /** Who has brought the player down. */ readonly card = el('div', 'fallen'); /** By whom and with what they have fallen, and from when on that is told. */ private fall: { l: FallLine; f: Fighter | null; w: WeaponDef | null; from: number } | null = null; /** Seconds until they are back, as they stand there; -1 before anything does. */ private back = -1; private next = 0; private aimed: Fighter | null = null; private toldUntil = 0; /** Who has been known to have only the last weapon left. */ private last: Fighter[] = []; /** How far the player had got in a race, and whether the last fall has cost a weapon. */ private kills = 0; private lost = false; private fingers: boolean;
-  constructor(c: Client, root: HTMLElement, fingers: boolean) { this.c = c; this.fingers = fingers; for (const e of [this.wounds, this.tags]) e.setAttribute('aria-hidden', 'true'); this.board.root.hidden = this.told.hidden = this.card.hidden = true; root.append(this.tags, this.wounds, this.feed.root, this.told, this.board.root); }
+  /** Tab is held. */ table = false; private c: Client; private feed = new Lines('feed', LINES, LINE); private board = new BoardView(); private told = el('p', 'told'); private wounds = el('div', 'wounds'); private tags = el('div', 'tags'); private named = new Map<Fighter, HTMLElement>(); private loud = new Map<Fighter, number>(); /** Enemies whom others of the own side see. */ private spotter = new Spotter(); private t = 0; /** Who has brought the player down. */ readonly card = el('div', 'fallen'); /** By whom and with what they have fallen, and from when on that is told. */ private fall: { l: FallLine; f: Fighter | null; w: WeaponDef | null; from: number } | null = null; /** Seconds until they are back, as they stand there; -1 before anything does. */ private back = -1; private next = 0; private aimed: Fighter | null = null; private toldUntil = 0; /** Who has been known to have only the last weapon left. */ private last: Fighter[] = []; /** How far the player had got in a race, and whether the last fall has cost a weapon. */ private kills = 0; private lost = false; private fingers: boolean; /** What the player has earned. */ readonly laurels: Laurels;
+  constructor(c: Client, root: HTMLElement, fingers: boolean, deeds: LaurelDeeds) { this.c = c; this.fingers = fingers; this.laurels = new Laurels(deeds); for (const e of [this.wounds, this.tags]) e.setAttribute('aria-hidden', 'true'); this.board.root.hidden = this.told.hidden = this.card.hidden = true; root.append(this.tags, this.wounds, this.feed.root, this.told, this.laurels.root, this.board.root); }
   /** Another session begins, or another language. */
   clear(): void { this.feed.clear(); this.wounds.replaceChildren(); this.tags.replaceChildren(); this.named.clear(); this.loud.clear(); this.spotter.clear(); this.fall = null; this.board.clear(); this.table = false; this.board.root.hidden = this.told.hidden = this.card.hidden = true; this.toldUntil = 0; this.aimed = null; this.last = []; }
   /** Lines of the score. */
@@ -66,8 +67,10 @@ export class MatchHud {
   frame(dt: number, m: Match): void {
     this.t += dt; this.feed.frame(this.t); if (!this.told.hidden && this.t > this.toldUntil) this.told.hidden = true; this.names(m); if (m.phase !== 'end') this.warn(m); if (m.dead <= 0) this.kills = m.me.kills;
     // after a fall one sees who has brought it about and then the others, so the table opens only on demand, and in the break between two halves
-    this.report(m); const over = m.phase === 'end', open = over || this.table || m.siege?.stage === 'half', { root } = this.board; if (root.hidden === open) { root.hidden = !open; this.board.clear(); } if (open && this.t > this.next) { this.next = this.t + 0.15; if (m.siege) this.rounds(m, over); else this.list(m, over); }
+    this.report(m); const over = m.phase === 'end', open = over || this.table || m.siege?.stage === 'half', { root } = this.board; if (root.hidden === open) { root.hidden = !open; this.board.clear(); } if (open && this.t > this.next) { this.next = this.t + 0.15; this.board.below = over ? this.laurels.sum() : null; if (m.siege) this.rounds(m, over); else this.list(m, over); }
   }
+  /** The table is open. */
+  get tabled(): boolean { return !this.board.root.hidden; }
   /** Who has brought the player down and with what, what there was between the two, and when the player is back. */
   private report(m: Match): void {
     const f = this.fall, out = !!m.siege && !m.warm, on = !!f && m.dead > 0 && m.phase !== 'end' && this.t >= f.from && (!out || this.t < f.from + REPORT); if (this.card.hidden === on) this.card.hidden = !on; const left = out ? 0 : Math.max(1, Math.ceil(m.dead)); if (!f || !on || left === this.back) return; this.back = left;

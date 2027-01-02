@@ -10,8 +10,10 @@ import { ArcView } from './arc.ts';
 import { CrossView } from './cross.ts';
 import { USUAL_CROSS } from './crossMath.ts';
 import { button, el, press, put } from './dom.ts';
+import { Feats } from './feats.ts';
 import { beltOf, cornersOf, firstWord, gapOf, Rate, share, signed, Till } from './hudMath.ts';
 import { keyOf, told } from './keyNames.ts';
+import type { LaurelDeeds } from './laurels.ts';
 import { MatchHud } from './matchHud.ts';
 import { Radar } from './radar.ts';
 import { SiegeHud } from './siegeHud.ts';
@@ -31,7 +33,7 @@ const LENS = '<svg viewBox="-100 -100 200 200" aria-hidden="true"><g stroke="#07
 /** A number with a sign before it and a bar below. */
 const gauge = (kind: string, name: SignName): { root: HTMLElement; n: HTMLElement; bar: HTMLElement } => { const n = el('b'), bar = el('i'); return { root: el('div', `gauge ${kind}`, sign(name), n, el('span', 'bar', bar)), n, bar }; };
 
-export interface HudDeeds extends Omit<StallDeeds, 'close'>, TalkDeeds { /** Opens and closes the stall. */ stall(on: boolean): void; /** Takes something in hand. */ take(code: number): void }
+export interface HudDeeds extends Omit<StallDeeds, 'close' | 'signal'>, TalkDeeds, Omit<LaurelDeeds, 'signal'> { signal(kind: 'press' | 'hover' | 'news'): void; /** Opens and closes the stall. */ stall(on: boolean): void; /** Takes something in hand. */ take(code: number): void }
 
 /** The keys for what one carries, by slots. */
 const TAKES = ['gun', 'pistol', 'blade', 'nade'] as const;
@@ -40,13 +42,13 @@ export class Hud {
   readonly root = el('div', 'hud'); readonly match: MatchHud; readonly siege: SiegeHud; readonly stall: Stall; readonly talk: Talk; /** What fingers may touch while the game goes on; for them it lies among their buttons. */ readonly near = el('div', 'near'); private c: Client; private radar: Radar; private fingers: boolean; private deeds: HudDeeds;
   /** Shows pictures per second. */ private speed = el('span', 'rate'); private rate = new Rate(); private place = el('p'); private hp = gauge('hp', 'health'); private armor = gauge('armor', 'vest'); private tools = sign('pliers'); private health = el('div', 'health', this.hp.root, this.armor.root, this.tools); private name = el('span', 'name'); private mag = el('b'); private spare = el('span', 'rest'); private ammo = el('div', 'ammo', this.name, this.mag, this.spare); private belt = el('ol', 'belt'); private score = el('dl', 'score plain');
   private purse = el('div', 'purse'); private money = el('b', 'cash'); private sums = el('ol', 'sums'); private till = new Till(); private asks: HTMLButtonElement; private askKey = el('kbd'); private askWord = el('span'); private askLeft = el('b');
-  private cross = new CrossView(USUAL_CROSS); private struck = el('div', 'struck', ...bits(4)); private dealt = el('span', 'dealt'); private hint = el('p', 'hint'); private tips = el('p', 'tips'); private news = el('p', 'news'); private lens = el('div', 'lens'); private arc = new ArcView(); private spray = new SprayView(); /** It has been told what the picture of a burst shows. */ private sprayed = false;
+  private cross = new CrossView(USUAL_CROSS); private struck = el('div', 'struck', ...bits(4)); private dealt = el('span', 'dealt'); private hint = el('p', 'hint'); private tips = el('p', 'tips'); private news = el('p', 'news'); private lens = el('div', 'lens'); private arc = new ArcView(); private feats = new Feats(); private spray = new SprayView(); /** It has been told what the picture of a burst shows. */ private sprayed = false;
   private was = { hp: -1, armor: '', mag: '', w: '', belt: '', place: '', hint: '', line: '', money: '' }; private t = 0; /** What the score plate says, and when to look at it again: in a room others count for themselves. */ private tally = ''; private countAt = 0; private beltUntil = 0; private advice: TextKey = 'rackHint'; private newsUntil = 0; private tipUntil = -1; private lessons = LESSONS; /** The player knows that the button for marks has phrases as well. */ private taught = false;
 
   constructor(c: Client, radar: RadarImage, fingers: boolean, deeds: HudDeeds) {
     this.c = c; this.fingers = fingers; this.deeds = deeds; this.root.classList.toggle('fingers', fingers); this.near.classList.toggle('fingers', fingers); this.radar = new Radar(radar); this.lens.innerHTML = LENS; for (const e of [this.struck, this.dealt]) e.setAttribute('aria-hidden', 'true');
     this.stall = new Stall({ ...deeds, close: () => deeds.stall(false) }, fingers); this.asks = button('ask', () => {}, sign('cart'), fingers ? null : this.askKey, this.askWord, this.askLeft); press(this.asks, () => deeds.stall(true)); this.purse.append(sign('cart'), this.money, this.sums); for (const e of [this.lens, this.news, this.hint, this.tips, this.asks, this.purse, this.armor.root, this.tools as unknown as HTMLElement]) e.toggleAttribute('hidden', true);
-    this.near.append(this.asks, this.belt); this.root.append(this.arc.root, this.lens, el('div', 'map', this.radar.canvas, this.speed, this.place, this.purse), this.score, this.health, this.ammo, this.cross.root, this.struck, this.dealt, this.hint, this.tips, this.news, this.spray.root); if (!fingers) this.root.append(this.near); this.match = new MatchHud(c, this.root, fingers); this.talk = new Talk(c, this.root, fingers, deeds); this.siege = new SiegeHud(c, this.root, fingers, this.talk); this.score.after(this.siege.plate); this.root.append(el('div', 'beneath', this.match.card, this.siege.watch)); this.root.append(this.stall.root); this.relabel();
+    this.near.append(this.asks, this.belt); this.root.append(this.arc.root, this.lens, el('div', 'map', this.radar.canvas, this.speed, this.place, this.purse), this.score, this.health, this.ammo, this.cross.root, this.struck, this.dealt, this.feats.root, this.hint, this.tips, this.news, this.spray.root); if (!fingers) this.root.append(this.near); this.match = new MatchHud(c, this.root, fingers, deeds); this.talk = new Talk(c, this.root, fingers, deeds); this.siege = new SiegeHud(c, this.root, fingers, this.talk); this.score.after(this.siege.plate); this.root.append(el('div', 'beneath', this.match.card, this.siege.watch)); this.root.append(this.stall.root); this.relabel();
   }
   /** As the player wants it to look. */
   dress(s: Pick<Settings, 'rate' | 'cross' | 'turns' | 'digits'>): void { this.speed.hidden = !s.rate; this.cross.wear(s.cross); this.radar.turns = s.turns; this.siege.digits = s.digits; }
@@ -61,7 +63,7 @@ export class Hud {
   private advise(key: TextKey, time: number): void { this.advice = key; this.tips.textContent = told(key); this.tipUntil = this.t + time; }
 
   on(e: GameEvent): void {
-    const m = this.c.match, siege = !!m?.siege; if (m) this.match.on(e, m); if (e.type === 'bomb' || e.type === 'siege' || e.type === 'last') this.siege.on(e); else if (e.type === 'radio' || e.type === 'chat') this.talk.on(e);
+    const m = this.c.match, siege = !!m?.siege; if (this.c.feat) this.feats.show(this.c.feat); if (m) this.match.on(e, m); if (e.type === 'bomb' || e.type === 'siege' || e.type === 'last') this.siege.on(e); else if (e.type === 'radio' || e.type === 'chat') this.talk.on(e);
     switch (e.type) {
       case 'restart': this.till.reset(); this.count(); break;
       // a half begins with money of its own, which nobody has earned or lost
@@ -85,7 +87,7 @@ export class Hud {
 
   /** Call once per picture. */
   frame(dt: number): void {
-    this.t += dt; const fps = this.rate.push(dt); if (fps !== null && !this.speed.hidden) this.speed.textContent = `${fps} FPS`; const m = this.c.match, s = m?.siege ?? null; if (m) { this.match.frame(dt, m); this.spray.clear(); } else this.spray.frame(dt); this.arc.frame(this.c, dt); this.siege.frame(dt, m); this.talk.frame(dt, m); if (this.score.hidden !== !!s) this.score.hidden = !!s; if (m && !s && this.t > this.countAt) this.count(); this.trade();
+    this.t += dt; const fps = this.rate.push(dt); if (fps !== null && !this.speed.hidden) this.speed.textContent = `${fps} FPS`; const m = this.c.match, s = m?.siege ?? null; if (m) { this.match.frame(dt, m); this.spray.clear(); } else this.spray.frame(dt); this.arc.frame(this.c, dt); this.siege.frame(dt, m); this.talk.frame(dt, m); if (m) this.match.laurels.frame(dt, !(this.siege.speaks || this.match.tabled || this.stall.open || this.talk.open)); this.feats.frame(dt, !!m && this.c.game.dead <= 0 && !(this.match.tabled || this.stall.open || this.talk.open)); if (this.score.hidden !== !!s) this.score.hidden = !!s; if (m && !s && this.t > this.countAt) this.count(); this.trade();
     // whoever has fallen sees the numbers of the one whom they watch
     const g = this.c.game, f = this.c.shown, other = !!m && !!f && f !== m.me, { hp, w, mag, reserve, cone, up } = cornersOf(g, other ? f : null), was = this.was, { first } = this.c; this.root.classList.toggle('out', !!m && g.dead > 0); this.root.classList.toggle('other', other); if (hp !== was.hp) { was.hp = hp; put(this.hp.n, hp); this.hp.bar.style.scale = `${Math.max(0, Math.min(1, hp / 100))} 1`; this.health.classList.toggle('low', hp <= LOW); this.health.setAttribute('aria-label', `${say('health')} ${hp}`); }
     if (w.id !== was.w) { was.w = w.id; was.mag = ''; put(this.name, nameFor(w)); this.ammo.classList.toggle('nade', !!w.grenade); this.mag.hidden = !w.mag && !w.grenade; }

@@ -87,8 +87,17 @@ const EXPOSE_FS = /* glsl */ `
 uniform sampler2D uTex,uOld; uniform float uK; uniform float uReset;
 void main(){ float s=0.,w=0.; for(int y=0;y<9;y++)for(int x=0;x<16;x++){ vec2 u=(vec2(x,y)+.5)/vec2(16.,9.); vec2 c=u-.5; float k=exp(-dot(c,c)*3.2); vec3 q=textureLod(uTex,u,0.).rgb; s+=log2(max(dot(q,vec3(.2126,.7152,.0722)),.004))*k; w+=k; } float l=exp2(s/w); float old=texelFetch(uOld,ivec2(0),0).r; o=vec4(uReset>.5||!(old>0.)?l:mix(old,l,uK)); }`;
 
+/** Brightness in stops over patches of 8 x 8 points: its mean, and the mean of its square. */
+const PATCH_FS = /* glsl */ `
+uniform sampler2D uTex; uniform vec2 uPx;
+void main(){ vec2 s=vec2(0.); for(int y=0;y<4;y++)for(int x=0;x<4;x++){ vec3 c=textureLod(uTex,vUv+(vec2(x,y)-1.5)*2.*uPx,0.).rgb; float l=log2(max(dot(c,vec3(.2126,.7152,.0722)),.002)); s+=vec2(l,l*l); } o=vec4(s/16.,0.,1.); }`;
+/** Spreads them along one line. At the end of the first round they turn into the line l -> a*l+b that keeps the edges of light and shade and lets go of what is small (He's guided filter). */
+const SPREAD_FS = /* glsl */ `
+uniform sampler2D uTex; uniform vec2 uStep; uniform float uFit;
+void main(){ vec2 s=vec2(0.); float w=0.; for(int i=-4;i<=4;i++){ float k=exp(-float(i*i)*.11); s+=textureLod(uTex,vUv+uStep*float(i),0.).rg*k; w+=k; } s/=w; if(uFit>.5){ float v=max(s.y-s.x*s.x,0.), a=v/(v+.35); s=vec2(a,s.x*(1.-a)); } o=vec4(s,0.,1.); }`;
+
 const FINAL_FS = /* glsl */ `
-uniform sampler2D uColor,uBloom,uExpo; uniform float uExposure,uBloomK,uTime,uAuto; uniform vec4 uGrade; // saturation, warmth, contrast, brightness
+uniform sampler2D uColor,uBloom,uExpo,uBase; uniform vec3 uLocal; uniform float uExposure,uBloomK,uTime,uAuto; uniform vec4 uGrade; // saturation, warmth, contrast, brightness
 uniform float uFlash,uHurt,uVig,uGrain,uDesat;
 vec3 agx(vec3 v){ const mat3 A=mat3(.842479062253094,.0423282422610123,.0423756549057051,.0784335999999992,.878468636469772,.0784336,.0792237451477643,.0791661274605434,.879142973793104);
   v=A*v; v=clamp(log2(max(v,vec3(1e-10))),-12.47393,4.026069); v=(v+12.47393)/(4.026069+12.47393); vec3 x2=v*v,x4=x2*x2; return 15.5*x4*x2-40.14*x4*v+31.96*x4-6.868*x2*v+.4298*x2+.1191*v-.00232; }
@@ -97,9 +106,16 @@ vec3 oetf(vec3 c){ return mix(c*12.92,1.055*pow(max(c,vec3(0.)),vec3(1./2.4))-.0
 void main(){
   vec3 c=textureLod(uColor,vUv,0.).rgb; vec3 bl=textureLod(uBloom,vUv,0.).rgb;
   c+=bl*uBloomK;
-  float l=texelFetch(uExpo,ivec2(0),0).r; float e=uExposure*mix(1.,clamp(pow(.62/max(l,.01),.55),.62,2.3),uAuto); c*=e;
+  float l=texelFetch(uExpo,ivec2(0),0).r;
+  // shade is lifted, deep darkness more so that nobody hides in it, glare held back a little, and what is small in both is deepened
+  { vec2 k=textureLod(uBase,vUv,0.).rg; float q=log2(max(dot(c,vec3(.2126,.7152,.0722)),.002)), b=k.x*q+k.y, m=log2(max(l,.01)); c*=exp2((m-b)*(b<m?uLocal.x:uLocal.y)+max(m-b-1.5,0.)*.4+(q-b)*uLocal.z); }
+  // the eye opens a little in the shade of a street, and wide in a dark room
+  float a=max(l,.01); c*=uExposure*mix(1.,1.15*clamp(pow(.5/a,l<.5?.6:.5)*pow(max(.14/a,1.),.45),.6,8.),uAuto);
   c*=vec3(1.+uGrade.y*.09,1.+uGrade.y*.015,1.-uGrade.y*.09);
-  c=agx(c); float g=dot(c,vec3(.2126,.7152,.0722)); c=pow(max(c,vec3(0.)),vec3(uGrade.z*1.24)); c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,uGrade.x*1.1*(1.-uDesat)); c=agxEnd(c);
+  c=pow(max(agx(c),vec3(0.)),vec3(uGrade.z*1.44));
+  // pale colours gain more than strong ones; shade is a little cooler than light
+  float g=dot(c,vec3(.2126,.7152,.0722)), hi=max(c.r,max(c.g,c.b)), lo=min(c.r,min(c.g,c.b)); c=mix(vec3(g),c,uGrade.x*(1.07+.43*(1.-(hi-lo)/max(hi,1e-3)))*(1.-uDesat)); c*=mix(vec3(.96,1.,1.07),vec3(1.008,1.,.99),smoothstep(.1,.5,g));
+  c=agxEnd(c);
   vec2 q=vUv-.5; c*=1.-uVig*dot(q,q)*1.5; c*=uGrade.w;
   float hr=smoothstep(.12,.62,dot(q*vec2(1.05,1.),q)*1.9); c=mix(c,vec3(.32,.012,.008)*(.25+c),uHurt*hr);
   c=mix(c,vec3(1.),uFlash);
@@ -107,12 +123,14 @@ void main(){
   o=vec4(c,dot(c,vec3(.299,.587,.114)));
 }`;
 const FXAA_FS = /* glsl */ `
-uniform sampler2D uTex; uniform vec2 uPx; uniform float uSharp;
+uniform sampler2D uTex; uniform vec2 uPx; uniform float uSharp; uniform vec2 uEdge; // from which contrast on something counts as an edge
 float L(vec2 p){ return textureLod(uTex,p,0.).a; }
+// sharpens what is soft more than what is sharp already, and never beyond black and white
+vec3 crisp(vec3 m){ vec3 n=textureLod(uTex,vUv+vec2(0,uPx.y),0.).rgb,s=textureLod(uTex,vUv-vec2(0,uPx.y),0.).rgb,e=textureLod(uTex,vUv+vec2(uPx.x,0),0.).rgb,w=textureLod(uTex,vUv-vec2(uPx.x,0),0.).rgb, lo=min(m,min(min(n,s),min(e,w))), hi=max(m,max(max(n,s),max(e,w))), q=sqrt(clamp(min(lo,1.-hi)/max(hi,1e-3),0.,1.))*-uSharp; return clamp((m+(n+s+e+w)*q)/(1.+4.*q),0.,1.); }
 void main(){
   vec4 m=textureLod(uTex,vUv,0.); float n=L(vUv+vec2(0,uPx.y)),s=L(vUv-vec2(0,uPx.y)),e=L(vUv+vec2(uPx.x,0)),w=L(vUv-vec2(uPx.x,0)); float mx=max(m.a,max(max(n,s),max(e,w))),mn=min(m.a,min(min(n,s),min(e,w))),R=mx-mn;
-  if(R<max(.04,mx*.11)){ vec3 b=(textureLod(uTex,vUv+vec2(0,uPx.y),0.).rgb+textureLod(uTex,vUv-vec2(0,uPx.y),0.).rgb+textureLod(uTex,vUv+vec2(uPx.x,0),0.).rgb+textureLod(uTex,vUv-vec2(uPx.x,0),0.).rgb)*.25; o=vec4(clamp(m.rgb+(m.rgb-b)*uSharp,0.,1.),1.); return; }
-  float nw=L(vUv+uPx*vec2(-1,1)),ne=L(vUv+uPx),sw=L(vUv-uPx),se=L(vUv+uPx*vec2(1,-1)); float sub=clamp(abs((2.*(n+s+e+w)+nw+ne+sw+se)/12.-m.a)/R,0.,1.); sub=smoothstep(0.,1.,sub); sub=sub*sub*.7;
+  if(R<max(uEdge.x,mx*uEdge.y)){ o=vec4(crisp(m.rgb),1.); return; }
+  float nw=L(vUv+uPx*vec2(-1,1)),ne=L(vUv+uPx),sw=L(vUv-uPx),se=L(vUv+uPx*vec2(1,-1)); float sub=clamp(abs((2.*(n+s+e+w)+nw+ne+sw+se)/12.-m.a)/R,0.,1.); sub=smoothstep(0.,1.,sub); sub=sub*sub*.5;
   float eh=abs(nw+sw-2.*w)+2.*abs(n+s-2.*m.a)+abs(ne+se-2.*e), ev=abs(nw+ne-2.*n)+2.*abs(w+e-2.*m.a)+abs(sw+se-2.*s); bool hz=eh>=ev; float a=hz?s:w,b=hz?n:e; float ga=abs(a-m.a),gb=abs(b-m.a); float st=hz?uPx.y:uPx.x; float av; if(ga>=gb){ st=-st; av=.5*(a+m.a); } else av=.5*(b+m.a); float gr=.25*max(ga,gb);
   vec2 uv=vUv; if(hz) uv.y+=st*.5; else uv.x+=st*.5; vec2 of=hz?vec2(uPx.x,0.):vec2(0.,uPx.y); vec2 u1=uv-of,u2=uv+of; float l1=L(u1)-av,l2=L(u2)-av; bool d1=abs(l1)>=gr,d2=abs(l2)>=gr;
   for(int i=0;i<8;i++){ float k=i<3?1.:i<6?2.:4.; if(!d1){ u1-=of*k; l1=L(u1)-av; d1=abs(l1)>=gr; } if(!d2){ u2+=of*k; l2=L(u2)-av; d2=abs(l2)>=gr; } if(d1&&d2) break; }
@@ -129,13 +147,16 @@ const rt = (w: number, h: number, type: THREE.TextureDataType, format: THREE.Pix
 };
 
 export class PostChain {
-  hdr!: THREE.WebGLRenderTarget; w = 0; h = 0; /** How much the last pass sharpens. */ sharpen = 0.14;
-  private ldr!: THREE.WebGLRenderTarget; private ao: THREE.WebGLRenderTarget[] = []; private shaft: THREE.WebGLRenderTarget[] = []; private bloom: THREE.WebGLRenderTarget[] = []; private up: THREE.WebGLRenderTarget[] = []; private expo: THREE.WebGLRenderTarget[];
-  private p: Record<'ao' | 'aoBlur' | 'shaft' | 'shaftBlur' | 'compose' | 'down' | 'upsample' | 'expose' | 'final' | 'fxaa' | 'copy', Pass>;
+  hdr!: THREE.WebGLRenderTarget; w = 0; h = 0; /** How much the last pass sharpens. */ sharpen = 0.15;
+  private ldr!: THREE.WebGLRenderTarget; private ao: THREE.WebGLRenderTarget[] = []; private shaft: THREE.WebGLRenderTarget[] = []; private bloom: THREE.WebGLRenderTarget[] = []; private up: THREE.WebGLRenderTarget[] = []; private expo: THREE.WebGLRenderTarget[]; private base: THREE.WebGLRenderTarget[] = [];
+  private p: Record<'ao' | 'aoBlur' | 'shaft' | 'shaftBlur' | 'compose' | 'down' | 'upsample' | 'expose' | 'patch' | 'spread' | 'final' | 'fxaa' | 'copy', Pass>;
   private frame = 0; private reset = true;
   /** Screen effects driven by the game, 0..1. */
+  /** The eye does not get used to anything new: what is drawn now has been darkened on purpose. */ hold = false;
   readonly fx = { flash: 0, hurt: 0, desat: 0, vignette: 0.55, grain: 0.6 };
   readonly grade: Grade = { exposure: 1, saturation: 1, warmth: 0, contrast: 1, brightness: 1 };
+  /** How far shade is lifted and glare held back towards the mean, and how much small differences are deepened. */
+  readonly local = { shade: 0.2, glare: 0.07, detail: 0.45 };
   set: PostSettings;
   constructor(w: number, h: number, set: PostSettings, shared: Uniforms, noise: THREE.Texture) {
     this.set = set; this.resize(w, h); this.expo = [0, 1].map(() => rt(1, 1, THREE.HalfFloatType, THREE.RGBAFormat, THREE.NearestFilter));
@@ -147,8 +168,9 @@ export class PostChain {
       compose: new Pass(COMPOSE_FS, { uColor: T(), uAo: T(), uShaftTex: T(), uDepth: T(), uProjP: { value: new THREE.Vector4() }, uAoPx: V2(), uOn: V2() }),
       down: new Pass(DOWN_FS, { uTex: T(), uPx: V2(), uFirst: F() }), upsample: new Pass(UP_FS, { uTex: T(), uPrev: T(), uPx: V2(), uMix: F(1) }),
       expose: new Pass(EXPOSE_FS, { uTex: T(), uOld: T(), uK: F(), uReset: F() }),
-      final: new Pass(FINAL_FS, { uColor: T(), uBloom: T(), uExpo: T(), uExposure: F(1), uBloomK: F(0.14), uTime: shared.uTime!, uAuto: F(1), uGrade: { value: new THREE.Vector4() }, uFlash: F(), uHurt: F(), uVig: F(), uGrain: F(), uDesat: F() }),
-      fxaa: new Pass(FXAA_FS, { uTex: T(), uPx: V2(), uSharp: F(0.12) }), copy: new Pass(COPY_FS, { uTex: T() }),
+      patch: new Pass(PATCH_FS, { uTex: T(), uPx: V2() }), spread: new Pass(SPREAD_FS, { uTex: T(), uStep: V2(), uFit: F() }),
+      final: new Pass(FINAL_FS, { uColor: T(), uBloom: T(), uExpo: T(), uBase: T(), uLocal: { value: new THREE.Vector3() }, uExposure: F(1), uBloomK: F(0.14), uTime: shared.uTime!, uAuto: F(1), uGrade: { value: new THREE.Vector4() }, uFlash: F(), uHurt: F(), uVig: F(), uGrain: F(), uDesat: F() }),
+      fxaa: new Pass(FXAA_FS, { uTex: T(), uPx: V2(), uSharp: F(0.15), uEdge: { value: new THREE.Vector2(0.08, 0.25) } }), copy: new Pass(COPY_FS, { uTex: T() }),
     };
   }
   /** Pictures of another size. Programs, exposure and effects stay, so that it can be done while somebody plays. */
@@ -157,9 +179,10 @@ export class PostChain {
     this.hdr = rt(w, h, H); this.ldr = rt(w, h, THREE.UnsignedByteType);
     this.ao = set.ao ? [rt(hw, hh, H, THREE.RGFormat, THREE.NearestFilter), rt(hw, hh, H, THREE.RGFormat, THREE.NearestFilter)] : [];
     this.shaft = set.shafts ? [rt(qw, qh, H), rt(qw, qh, H)] : []; this.bloom = []; this.up = [];
+    this.base = [0, 1].map(() => rt(Math.ceil(w / 8), Math.ceil(h / 8), H, THREE.RGFormat));
     for (let i = 0, a = hw, b = hh; i < 6 && Math.min(a, b) >= 4; i++, a = Math.ceil(a / 2), b = Math.ceil(b / 2)) { this.bloom.push(rt(a, b, H)); this.up.push(rt(a, b, H)); }
   }
-  private release(): void { if (this.w) for (const t of [this.hdr, this.ldr, ...this.ao, ...this.shaft, ...this.bloom, ...this.up]) t.dispose(); }
+  private release(): void { if (this.w) for (const t of [this.hdr, this.ldr, ...this.ao, ...this.shaft, ...this.bloom, ...this.up, ...this.base]) t.dispose(); }
   setAir(density: number, height: number, base: number, distance: number, ambient: THREE.Vector3): void { (this.p.shaft.mat.uniforms.uShaft!.value as THREE.Vector4).set(density, height, base, distance); (this.p.shaft.mat.uniforms.uAmb!.value as THREE.Vector3).copy(ambient); }
 
   /** Lighting-aware occlusion and shafts; the result is the scene that transparent things are drawn onto. */
@@ -189,14 +212,18 @@ export class PostChain {
       for (let i = B.length - 2; i >= 0; i--) { const s = i === B.length - 2 ? B[i + 1]! : U[i + 1]!; P.upsample.set('uTex', s.texture).set('uPrev', B[i]!.texture).set('uPx', new THREE.Vector2(1 / s.width, 1 / s.height)).set('uMix', 0.85).render(r, U[i]!); }
     }
     const a = this.expo[this.frame & 1]!, b = this.expo[(this.frame + 1) & 1]!;
-    P.expose.set('uTex', this.hdr.texture).set('uOld', a.texture).set('uK', 1 - Math.exp(-dt * 2.6)).set('uReset', this.reset ? 1 : 0).render(r, b); this.reset = false; this.frame++;
+    P.expose.set('uTex', this.hdr.texture).set('uOld', a.texture).set('uK', this.hold ? 0 : 1 - Math.exp(-dt * 2.6)).set('uReset', this.reset ? 1 : 0).render(r, b); this.reset = false; this.frame++;
+    const [p, q] = this.base as [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget], sx = new THREE.Vector2(1.5 / p.width, 0), sy = new THREE.Vector2(0, 1.5 / p.height);
+    P.patch.set('uTex', this.hdr.texture).set('uPx', new THREE.Vector2(1 / this.w, 1 / this.h)).render(r, p);
+    for (const fit of [1, 0]) { P.spread.set('uTex', p.texture).set('uStep', sx).set('uFit', 0).render(r, q); P.spread.set('uTex', q.texture).set('uStep', sy).set('uFit', fit).render(r, p); }
     const u = P.final.mat.uniforms;
-    P.final.set('uColor', this.hdr.texture).set('uBloom', U[0]!.texture).set('uExpo', b.texture).set('uExposure', g.exposure).set('uBloomK', this.set.bloom ? 0.16 : 0).set('uVig', this.fx.vignette).set('uGrain', this.fx.grain).set('uDesat', this.fx.desat).set('uFlash', this.fx.flash).set('uHurt', this.fx.hurt);
-    (u.uGrade!.value as THREE.Vector4).set(g.saturation, g.warmth, g.contrast, g.brightness);
+    P.final.set('uColor', this.hdr.texture).set('uBloom', U[0]!.texture).set('uExpo', b.texture).set('uBase', p.texture).set('uExposure', g.exposure).set('uBloomK', this.set.bloom ? 0.08 : 0).set('uVig', this.fx.vignette).set('uGrain', this.fx.grain).set('uDesat', this.fx.desat).set('uFlash', this.fx.flash).set('uHurt', this.fx.hurt);
+    (u.uGrade!.value as THREE.Vector4).set(g.saturation, g.warmth, g.contrast, g.brightness); (u.uLocal!.value as THREE.Vector3).set(this.local.shade, this.local.glare, this.local.detail);
     P.final.render(r, this.ldr);
     if (this.set.fxaa) P.fxaa.set('uTex', this.ldr.texture).set('uPx', new THREE.Vector2(1 / this.w, 1 / this.h)).set('uSharp', this.sharpen).render(r, out);
     else P.copy.set('uTex', this.ldr.texture).render(r, out);
   }
   cut(): void { this.reset = true; }
+  /** The next picture is the first after a cut. */ get fresh(): boolean { return this.reset; }
   dispose(): void { this.release(); for (const t of this.expo) t.dispose(); for (const p of Object.values(this.p)) p.dispose(); }
 }
